@@ -4,7 +4,14 @@
 #include "../core/format.hpp"
 #include "../core/pipeline.hpp"
 #include "../core/shard.hpp"
+#ifndef SSS_PORTABLE
 #include "../shell/context_menu.hpp"
+#endif
+
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 
 #include <filesystem>
 #include <iostream>
@@ -25,7 +32,10 @@ void print_cli_help() {
         << L"  SSStorage.exe verify <shard|dir>           Verify shard integrity & list groups\n"
         << L"  SSStorage.exe keygen [options]             Generate standalone .ssskey or .ssskey.* shards\n"
         << L"  SSStorage.exe key-restore <keyshard|dir>   Reconstruct standalone .ssskey from key shards\n"
-        << L"  SSStorage.exe shell <install|uninstall|status>  Manage global HKLM right-click menu\n\n"
+#ifndef SSS_PORTABLE
+        << L"  SSStorage.exe shell <install|uninstall|status>  Manage global HKLM right-click menu\n"
+#endif
+        << L"\n"
         << L"split options:\n"
         << L"  -o <dir>              Output directory (default: current dir)\n"
         << L"  --name <base>         Archive base filename\n"
@@ -38,7 +48,8 @@ void print_cli_help() {
         << L"  --kk <2..255>         Key shards threshold (for --enc keyshards)\n"
         << L"  --nk <Kk..255>        Key shards total (for --enc keyshards)\n"
         << L"  --key-dir <dir>       Output dir for .ssskey.* shards\n"
-        << L"  --quick               Quick 3-of-5 unencrypted split into subfolder\n\n"
+        << L"  --quick               Quick 3-of-5 unencrypted split into subfolder\n"
+        << L"  -y, --yes             Skip confirmation prompt when a single shard exceeds 4 GB\n\n"
         << L"restore options:\n"
         << L"  -o <dir>              Output directory (default: current dir)\n"
         << L"  --pass <password>     Password if archive is password-encrypted\n"
@@ -77,6 +88,7 @@ int run_split(int argc, wchar_t** argv) {
     req.compress_mode = CompressMode::MszipStd;
     req.encrypt_mode = EncryptMode::None;
     bool quick = false;
+    bool auto_yes = false;
 
     for (int i = 2; i < argc; ++i) {
         std::wstring a = argv[i];
@@ -108,6 +120,8 @@ int run_split(int argc, wchar_t** argv) {
             req.key_shards_dir = argv[++i];
         } else if (a == L"--quick") {
             quick = true;
+        } else if (a == L"-y" || a == L"--yes") {
+            auto_yes = true;
         } else if (!a.empty() && a[0] != L'-') {
             req.input_paths.push_back(a);
         }
@@ -133,9 +147,36 @@ int run_split(int argc, wchar_t** argv) {
         }
     }
 
+    req.confirm_large_shards = [auto_yes](uint64_t single_shard_bytes, uint8_t rk, uint8_t rn,
+                                         const std::wstring&) -> bool {
+        std::wstring sz = format_size_human(single_shard_bytes);
+        if (auto_yes) {
+            std::wcerr << L"[WARN] Single shard size (" << sz << L", " << int(rk) << L"/" << int(rn)
+                       << L") exceeds 4 GB; continuing (--yes).\n";
+            return true;
+        }
+        HANDLE hIn = GetStdHandle(STD_INPUT_HANDLE);
+        DWORD mode = 0;
+        if (hIn == nullptr || hIn == INVALID_HANDLE_VALUE || !GetConsoleMode(hIn, &mode)) {
+            std::wcerr << L"[WARN] Single shard size (" << sz << L", " << int(rk) << L"/" << int(rn)
+                       << L") exceeds 4 GB. Re-run with --yes to proceed.\n";
+            return false;
+        }
+        std::wcerr << L"[WARN] Single shard size (" << sz << L", " << int(rk) << L"/" << int(rn)
+                   << L") exceeds 4 GB.\nContinue anyway? [y/N]: " << std::flush;
+        std::string line;
+        if (!std::getline(std::cin, line)) return false;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        return _stricmp(line.c_str(), "y") == 0 || _stricmp(line.c_str(), "yes") == 0;
+    };
+
     SplitResult res;
     Status st = split_archive(req, res);
     if (!st) {
+        if (st.code == StatusCode::Cancelled) {
+            std::wcerr << L"[CANCELLED] " << utf8_to_wide(st.message) << L"\n";
+            return 3;
+        }
         std::wcerr << L"[ERROR] " << utf8_to_wide(st.message) << L"\n";
         return 1;
     }
@@ -392,6 +433,7 @@ int run_key_restore(int argc, wchar_t** argv) {
     return 0;
 }
 
+#ifndef SSS_PORTABLE
 int run_shell(int argc, wchar_t** argv) {
     if (argc < 3) {
         std::wcerr << L"[ERROR] Usage: SSStorage.exe shell <install|uninstall|status>\n";
@@ -418,6 +460,7 @@ int run_shell(int argc, wchar_t** argv) {
     std::wcout << L"HKLM context menu " << (install ? L"installed" : L"uninstalled") << L" successfully.\n";
     return 0;
 }
+#endif
 
 } // namespace
 
@@ -430,7 +473,9 @@ int try_run_cli(int argc, wchar_t** argv) {
     if (cmd == L"verify") return run_verify(argc, argv);
     if (cmd == L"keygen") return run_keygen(argc, argv);
     if (cmd == L"key-restore") return run_key_restore(argc, argv);
+#ifndef SSS_PORTABLE
     if (cmd == L"shell") return run_shell(argc, argv);
+#endif
     if (cmd == L"help" || cmd == L"--help" || cmd == L"-h" || cmd == L"/?") {
         print_cli_help();
         return 0;

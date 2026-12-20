@@ -204,7 +204,7 @@ void register_uninstall_entry(const std::wstring& install_dir) {
     std::wstring uninst = (fs::path(install_dir) / L"Uninstall.exe").wstring();
 
     set_sz(L"DisplayName", disp);
-    set_sz(L"DisplayVersion", L"1.0.0");
+    set_sz(L"DisplayVersion", utf8_to_wide(kVersionString));
     set_sz(L"Publisher", L"SecureShardStorage");
     set_sz(L"InstallLocation", install_dir);
     set_sz(L"DisplayIcon", L"\"" + exe + L"\",0");
@@ -427,12 +427,12 @@ struct SetupUi {
                 SelectObject(hdc, self->font_ui);
                 SetTextColor(hdc, Palette::Muted);
 #ifdef _WIN64
-                RECT tr2{self->S(64), self->S(36), self->S(480), self->S(56)};
-                DrawTextW(hdc, L"SecureShardStorage v1.0.0 · 64-bit 安装包", -1, &tr2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                std::wstring sub = L"SecureShardStorage v" + utf8_to_wide(kVersionString) + L" · 64-bit 安装包";
 #else
-                RECT tr2{self->S(64), self->S(36), self->S(480), self->S(56)};
-                DrawTextW(hdc, L"SecureShardStorage v1.0.0 · 32-bit 安装包", -1, &tr2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                std::wstring sub = L"SecureShardStorage v" + utf8_to_wide(kVersionString) + L" · 32-bit 安装包";
 #endif
+                RECT tr2{self->S(64), self->S(36), self->S(480), self->S(56)};
+                DrawTextW(hdc, sub.c_str(), -1, &tr2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
                 // Progress bar
                 RECT pb{self->S(26), self->S(322), self->S(494), self->S(329)};

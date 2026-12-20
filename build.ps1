@@ -34,7 +34,12 @@ $CoreSrcs = @(
     "src\core\format.cpp",
     "src\core\pipeline.cpp"
 )
-$AppSrcs = @("src\main.cpp") + $CoreSrcs + @(
+$AppSrcsPortable = @("src\main.cpp") + $CoreSrcs + @(
+    "src\cli\cli.cpp",
+    "src\gui\dialogs.cpp",
+    "src\gui\app.cpp"
+)
+$AppSrcsInstalled = @("src\main.cpp") + $CoreSrcs + @(
     "src\cli\cli.cpp",
     "src\shell\context_menu.cpp",
     "src\gui\dialogs.cpp",
@@ -69,15 +74,25 @@ function Build-Arch {
     $OutDir = "build\$Arch"
     Write-Host "[3/4] Building $Arch SSStorage.exe, Uninstall.exe and SSStorage-Setup-$Arch.exe..." -ForegroundColor Cyan
 
-    # Compile app icon + version resource + asInvoker manifest
+    # Compile portable app icon + version resource + asInvoker manifest
+    & $Windres -I src\res -DSSS_PORTABLE src\res\ssstorage.rc -O coff -o "$OutDir\ssstorage_portable_res.o"
+    if ($LASTEXITCODE -ne 0) { throw "$Arch portable ssstorage.rc failed." }
+
+    # 1. Portable standalone executable: SSStorage.exe (no context-menu registration)
+    & $Cxx @CommonFlags @CommonDefs -DSSS_PORTABLE -Isrc @AppSrcsPortable "$OutDir\ssstorage_portable_res.o" `
+        -o "$OutDir\SSStorage.exe" -municode -mwindows -static -s "-Wl,--gc-sections" `
+        -lbcrypt -lshell32 -lole32 -luuid -lcomctl32 -luxtheme
+    if ($LASTEXITCODE -ne 0) { throw "$Arch portable SSStorage.exe build failed." }
+
+    # Compile installed app icon + version resource + asInvoker manifest
     & $Windres -I src\res src\res\ssstorage.rc -O coff -o "$OutDir\ssstorage_res.o"
     if ($LASTEXITCODE -ne 0) { throw "$Arch ssstorage.rc failed." }
 
-    # Main executable: SSStorage.exe
-    & $Cxx @CommonFlags @CommonDefs -Isrc @AppSrcs "$OutDir\ssstorage_res.o" `
-        -o "$OutDir\SSStorage.exe" -municode -mwindows -static -s "-Wl,--gc-sections" `
+    # 2. Installed executable embedded in Setup installer: supports HKLM shell registration
+    & $Cxx @CommonFlags @CommonDefs -Isrc @AppSrcsInstalled "$OutDir\ssstorage_res.o" `
+        -o "$OutDir\SSStorage_inst.exe" -municode -mwindows -static -s "-Wl,--gc-sections" `
         -lbcrypt -lshell32 -lole32 -luuid -lcomctl32 -luxtheme
-    if ($LASTEXITCODE -ne 0) { throw "$Arch SSStorage.exe build failed." }
+    if ($LASTEXITCODE -ne 0) { throw "$Arch installed SSStorage.exe build failed." }
 
     # Uninstaller executable: Uninstall.exe (with requireAdministrator manifest)
     & $Windres -I src\res -DSSS_SETUP_MANIFEST_ONLY src\res\ssstorage.rc -O coff -o "$OutDir\uninstall_res.o"
@@ -88,9 +103,9 @@ function Build-Arch {
         -lshell32 -lole32 -luuid
     if ($LASTEXITCODE -ne 0) { throw "$Arch Uninstall.exe build failed." }
 
-    # Compress SSStorage.exe + Uninstall.exe into single LZMS package resource
+    # Compress installed SSStorage_inst.exe + Uninstall.exe into single LZMS package resource
     & ".\build\pack_payload.exe" "$OutDir\setup_payload.pkg" `
-        "SSStorage.exe" "$OutDir\SSStorage.exe" `
+        "SSStorage.exe" "$OutDir\SSStorage_inst.exe" `
         "Uninstall.exe" "$OutDir\Uninstall.exe"
     if ($LASTEXITCODE -ne 0) { throw "$Arch payload pack failed." }
 
@@ -111,7 +126,9 @@ function Build-Arch {
     if ($LASTEXITCODE -ne 0) { throw "$Arch SSStorage-Setup-$Arch.exe build failed." }
 
     Remove-Item -Force -ErrorAction SilentlyContinue `
-        "$OutDir\Uninstall.exe", "$OutDir\ssstorage_res.o", "$OutDir\uninstall_res.o", "$OutDir\setup_res.o", "$OutDir\setup_payload.pkg"
+        "$OutDir\SSStorage_inst.exe", "$OutDir\Uninstall.exe", `
+        "$OutDir\ssstorage_portable_res.o", "$OutDir\ssstorage_res.o", `
+        "$OutDir\uninstall_res.o", "$OutDir\setup_res.o", "$OutDir\setup_payload.pkg"
 }
 
 Build-Arch -Arch "x64" -Cxx $ClangX64 -Windres $WindresX64

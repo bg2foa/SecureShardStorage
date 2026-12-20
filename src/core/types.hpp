@@ -9,11 +9,16 @@ namespace sss {
 
 constexpr const char* kProductFullName = "SecureShardStorage";
 constexpr const char* kProductShortName = "SSStorage";
-constexpr const char* kVersionString = "1.0.0";
+constexpr const char* kVersionString = "0.2.0";
 
 constexpr uint8_t kFormatVersion = 1;
 constexpr uint8_t kMinShards = 2;
 constexpr uint8_t kMaxShards = 255;
+constexpr uint64_t kLargeShardWarnBytes = 4ULL << 30; // 4 GiB (displayed as 4.00 GB)
+
+constexpr bool exceeds_large_shard_limit(uint64_t single_shard_bytes) {
+    return single_shard_bytes > kLargeShardWarnBytes;
+}
 
 constexpr uint8_t kShardHeaderSizeFixed = 128;
 constexpr uint8_t kKeyHeaderSizeFixed = 64;

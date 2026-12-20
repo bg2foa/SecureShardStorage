@@ -5,7 +5,9 @@
 #include "../core/compress.hpp"
 #include "../core/format.hpp"
 #include "../core/pipeline.hpp"
+#ifndef SSS_PORTABLE
 #include "../shell/context_menu.hpp"
+#endif
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -29,13 +31,24 @@ namespace sss::gui {
 
 namespace {
 
-constexpr UINT WM_APP_PROGRESS = WM_APP + 10;
-constexpr UINT WM_APP_DONE     = WM_APP + 11;
+constexpr UINT WM_APP_PROGRESS            = WM_APP + 10;
+constexpr UINT WM_APP_DONE                = WM_APP + 11;
+constexpr UINT WM_APP_CONFIRM_LARGE_SHARD = WM_APP + 12;
+
+struct LargeShardConfirmReq {
+    uint64_t single_shard_bytes = 0;
+    uint8_t k = 0;
+    uint8_t n = 0;
+    std::wstring output_dir;
+    bool proceed = false;
+};
 
 enum ControlId : int {
     // Header & Tabs
-    IDC_BTN_SHELL_MENU = 1001,
     IDC_BTN_ABOUT      = 1002,
+#ifndef SSS_PORTABLE
+    IDC_BTN_SHELL_MENU = 1001,
+#endif
     IDC_TAB_SPLIT      = 1010,
     IDC_TAB_RESTORE    = 1011,
     IDC_TAB_KEYRESTORE = 1012,
@@ -101,15 +114,14 @@ struct PresetKn {
 };
 
 constexpr PresetKn kPresets[] = {
-    {3, 5,     L"3 / 5 (推荐 · 容忍丢失 2 片)"},
-    {2, 3,     L"2 / 3 (双备份 · 容忍丢失 1 片)"},
-    {4, 7,     L"4 / 7 (均衡容错)"},
-    {5, 9,     L"5 / 9 (高容错)"},
-    {10, 16,   L"10 / 16 (大容量推荐)"},
-    {16, 32,   L"16 / 32 (双副本架构)"},
-    {20, 64,   L"20 / 64 (分布式冷存储)"},
-    {100, 200, L"100 / 200 (超大规模)"},
+    {3, 5,   L"3 / 5 (推荐 · 容忍丢失 2 片)"},
+    {2, 3,   L"2 / 3 (双备份 · 容忍丢失 1 片)"},
+    {4, 7,   L"4 / 7 (均衡容错)"},
+    {5, 9,   L"5 / 9 (高容错)"},
+    {10, 16, L"10 / 16 (大容量推荐)"},
+    {20, 64, L"20 / 64 (分布式冷存储)"},
 };
+constexpr int kPresetCount = static_cast<int>(sizeof(kPresets) / sizeof(kPresets[0]));
 
 struct KdfPreset {
     Argon2Params params;
@@ -117,9 +129,9 @@ struct KdfPreset {
 };
 
 constexpr KdfPreset kKdfPresets[] = {
-    {{65536, 3, 2},  L"标准 (Argon2id 64 MB, t=3, p=2)"},
-    {{262144, 4, 2}, L"高强度 (Argon2id 256 MB, t=4, p=2)"},
-    {{16384, 2, 2},  L"快速 (Argon2id 16 MB, t=2, p=2)"},
+    {{65536, 3, 2},  L"标准 (64 MB, t=3, p=2)"},
+    {{262144, 4, 2}, L"高强度 (256 MB, t=4, p=2)"},
+    {{16384, 2, 2},  L"快速 (16 MB, t=2, p=2)"},
 };
 
 struct WorkerResult {
@@ -174,13 +186,26 @@ public:
         wc.lpszClassName = L"SSStorageMainWindowClass";
         RegisterClassExW(&wc);
 
-        RECT win_rc{0, 0, S(780), S(666)};
+        // Portrait 2:3 aspect ratio (Width : Height = 2 : 3 => Height : Width = 3 : 2)
+        const int kClientW = 560;
+        const int kClientH = 840;
+        RECT win_rc{0, 0, S(kClientW), S(kClientH)};
         const DWORD win_style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         AdjustWindowRectEx(&win_rc, win_style, FALSE, 0);
-        const int win_w = win_rc.right - win_rc.left;
-        const int win_h = win_rc.bottom - win_rc.top;
+        int win_w = win_rc.right - win_rc.left;
+        int win_h = win_rc.bottom - win_rc.top;
         RECT wa{};
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &wa, 0);
+        const int max_h = (wa.bottom - wa.top) - S(20);
+        if (max_h > 0 && win_h > max_h) {
+            const int cur_client_h = win_h - S(kClientH);
+            const int client_h = max_h - cur_client_h;
+            const int client_w = MulDiv(client_h, 2, 3);
+            RECT adj{0, 0, client_w, client_h};
+            AdjustWindowRectEx(&adj, win_style, FALSE, 0);
+            win_w = adj.right - adj.left;
+            win_h = adj.bottom - adj.top;
+        }
         const int x = wa.left + ((wa.right - wa.left) - win_w) / 2;
         const int y = wa.top + ((wa.bottom - wa.top) - win_h) / 2;
 
@@ -307,6 +332,87 @@ private:
         return make_ctrl(0, L"STATIC", text, SS_LEFT | SS_CENTERIMAGE, x, y, w, h, id, false);
     }
 
+    int measure_label_width(const std::wstring& text) {
+        if (!font_ui_ || text.empty()) return 0;
+        HDC hdc = GetDC(hwnd_);
+        if (!hdc) return 0;
+        HGDIOBJ old = SelectObject(hdc, font_ui_);
+        SIZE sz{};
+        GetTextExtentPoint32W(hdc, text.c_str(), static_cast<int>(text.size()), &sz);
+        if (old) SelectObject(hdc, old);
+        ReleaseDC(hwnd_, hdc);
+        return MulDiv(sz.cx, 96, static_cast<int>(dpi_ ? dpi_ : 96));
+    }
+
+    void set_ctrl_xyw(HWND ctrl, int x_logical, int w_logical = -1) {
+        if (!ctrl) return;
+        RECT rc{};
+        GetWindowRect(ctrl, &rc);
+        MapWindowPoints(nullptr, hwnd_, reinterpret_cast<POINT*>(&rc), 2);
+        SetWindowPos(ctrl, nullptr, S(x_logical), rc.top,
+                     w_logical > 0 ? S(w_logical) : (rc.right - rc.left),
+                     rc.bottom - rc.top, SWP_NOZORDER);
+    }
+
+    int place_labeled_input(HWND lbl, HWND inp, int lbl_x, int inp_w, int gap_logical) {
+        int tw = measure_label_width(get_edit_text(lbl));
+        int inp_x = lbl_x + tw + gap_logical;
+        set_ctrl_xyw(lbl, lbl_x, tw + 2);
+        set_ctrl_xyw(inp, inp_x, inp_w);
+        return inp_x;
+    }
+
+    void align_control_y(HWND target, int y, int h = -1) {
+        if (!target) return;
+        RECT rc{};
+        GetWindowRect(target, &rc);
+        MapWindowPoints(nullptr, hwnd_, reinterpret_cast<POINT*>(&rc), 2);
+        SetWindowPos(target, nullptr, rc.left, S(y),
+                     rc.right - rc.left,
+                     h > 0 ? S(h) : (rc.bottom - rc.top), SWP_NOZORDER);
+    }
+
+    void center_label_to(HWND label, HWND target) {
+        if (!label || !target) return;
+        RECT rc{}, lrc{};
+        GetWindowRect(target, &rc);
+        GetWindowRect(label, &lrc);
+        MapWindowPoints(nullptr, hwnd_, reinterpret_cast<POINT*>(&rc), 2);
+        MapWindowPoints(nullptr, hwnd_, reinterpret_cast<POINT*>(&lrc), 2);
+        SetWindowPos(label, nullptr, lrc.left, rc.top, lrc.right - lrc.left,
+                     rc.bottom - rc.top, SWP_NOZORDER);
+    }
+
+    void align_edit_text_vcenter(HWND edit) {
+        if (!edit) return;
+        RECT rc{};
+        SendMessageW(edit, EM_GETRECT, 0, reinterpret_cast<LPARAM>(&rc));
+        RECT wrc{};
+        GetClientRect(edit, &wrc);
+        int font_h = S(18);
+        if (HDC hdc = GetDC(edit)) {
+            HGDIOBJ old = SelectObject(hdc, font_ui_);
+            TEXTMETRICW tm{};
+            if (GetTextMetricsW(hdc, &tm)) font_h = tm.tmHeight;
+            if (old) SelectObject(hdc, old);
+            ReleaseDC(edit, hdc);
+        }
+        int pad = (wrc.bottom - wrc.top - font_h) / 2;
+        if (pad < 2) pad = 2;
+        rc.top = pad;
+        rc.bottom = wrc.bottom;
+        SendMessageW(edit, EM_SETRECT, 0, reinterpret_cast<LPARAM>(&rc));
+    }
+
+    void strip_edit_border_vcenter(HWND edit) {
+        if (!edit) return;
+        RECT rc{};
+        GetWindowRect(edit, &rc);
+        MapWindowPoints(nullptr, hwnd_, reinterpret_cast<POINT*>(&rc), 2);
+        SetWindowPos(edit, nullptr, rc.left, rc.top, rc.right - rc.left, S(24), SWP_NOZORDER);
+        align_edit_text_vcenter(edit);
+    }
+
     HWND make_flat_btn(const wchar_t* text, int x, int y, int w, int h, int id, FlatBtnStyle st = FlatBtnStyle::Secondary) {
         while (btn_states_.size() <= static_cast<size_t>(id)) btn_states_.push_back({});
         btn_states_[id].style = st;
@@ -350,17 +456,16 @@ private:
         icon_app_ = LoadIconW(hinst_, MAKEINTRESOURCEW(101));
 
         // Header right buttons
-        make_flat_btn(L"关于", 610, 14, 68, 30, IDC_BTN_ABOUT, FlatBtnStyle::Ghost);
+        make_flat_btn(L"关于", 448, 12, 64, 30, IDC_BTN_ABOUT, FlatBtnStyle::Ghost);
+#ifndef SSS_PORTABLE
         make_flat_btn(is_context_menu_installed() ? L"卸载右键菜单 (全局)" : L"安装右键菜单 (全局)",
-                      504, 14, 98, 30, IDC_BTN_SHELL_MENU, FlatBtnStyle::Secondary);
-        // Actually give shell menu button plenty of room on the right!
-        SetWindowPos(GetDlgItem(hwnd_, IDC_BTN_ABOUT), nullptr, S(686), S(14), S(64), S(30), SWP_NOZORDER);
-        SetWindowPos(GetDlgItem(hwnd_, IDC_BTN_SHELL_MENU), nullptr, S(516), S(14), S(160), S(30), SWP_NOZORDER);
+                      274, 12, 166, 30, IDC_BTN_SHELL_MENU, FlatBtnStyle::Secondary);
+#endif
 
         // Tabs
-        make_flat_btn(L"分片打包", 24, 62, 110, 32, IDC_TAB_SPLIT, FlatBtnStyle::Ghost);
-        make_flat_btn(L"重建分片", 140, 62, 110, 32, IDC_TAB_RESTORE, FlatBtnStyle::Ghost);
-        make_flat_btn(L"重建密钥", 256, 62, 110, 32, IDC_TAB_KEYRESTORE, FlatBtnStyle::Ghost);
+        make_flat_btn(L"分片打包", 24, 58, 110, 30, IDC_TAB_SPLIT, FlatBtnStyle::Ghost);
+        make_flat_btn(L"重建文件", 140, 58, 110, 30, IDC_TAB_RESTORE, FlatBtnStyle::Ghost);
+        make_flat_btn(L"重建密钥", 256, 58, 110, 30, IDC_TAB_KEYRESTORE, FlatBtnStyle::Ghost);
 
         build_split_page();
         build_restore_page();
@@ -375,217 +480,313 @@ private:
     void track_keyrestore(HWND h) { if (h) keyrestore_page_hwnds_.insert(h); }
 
     void build_split_page() {
-        const int L = 26;
-        // Input files header row
-        track_split(make_label(L"1. 待分片文件 / 文件夹 (支持直接拖拽到窗口)", L, 106, 350, 24));
-        track_split(make_flat_btn(L"添加文件...", 496, 104, 82, 26, IDC_SPLIT_ADD_FILES));
-        track_split(make_flat_btn(L"添加文件夹...", 582, 104, 86, 26, IDC_SPLIT_ADD_FOLDER));
-        track_split(make_flat_btn(L"移除", 672, 104, 44, 26, IDC_SPLIT_REMOVE));
-        track_split(make_flat_btn(L"清空", 720, 104, 40, 26, IDC_SPLIT_CLEAR));
+        const int L = 24;
+        const int R = 536;
+        const int GAP_LEFT = 14;   // Left-side label text right -> input left
+        const int GAP_RIGHT = 8;   // Right-side label text right -> input left (slightly shorter than GAP_LEFT)
+
+        // Input files section (tall listbox in 2:3 portrait layout)
+        track_split(make_label(L"1. 待分片文件 / 文件夹 (支持直接拖拽到窗口)", L, 104, R - L, 22));
+        track_split(make_flat_btn(L"添加文件...", 268, 130, 84, 24, IDC_SPLIT_ADD_FILES));
+        track_split(make_flat_btn(L"添加文件夹...", 356, 130, 88, 24, IDC_SPLIT_ADD_FOLDER));
+        track_split(make_flat_btn(L"移除", 448, 130, 42, 24, IDC_SPLIT_REMOVE));
+        track_split(make_flat_btn(L"清空", 494, 130, 42, 24, IDC_SPLIT_CLEAR));
 
         h_split_list_ = make_ctrl(0, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
-                                  L, 134, 734, 76, IDC_SPLIT_LIST);
+                                  L, 160, R - L, 156, IDC_SPLIT_LIST);
         track_split(h_split_list_);
 
         // Output dir
-        track_split(make_label(L"输出目录", L, 218, 66, 26));
-        h_split_outdir_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                    96, 218, 576, 26, IDC_SPLIT_OUTDIR);
+        HWND lbl_out = make_label(L"输出目录", L, 332, 60, 24);
+        track_split(lbl_out);
+        h_split_outdir_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                    90, 332, 364, 24, IDC_SPLIT_OUTDIR);
         track_split(h_split_outdir_);
-        track_split(make_flat_btn(L"浏览...", 680, 218, 80, 26, IDC_SPLIT_OUTDIR_BROWSE));
+        strip_edit_border_vcenter(h_split_outdir_);
+        HWND btn_out = make_flat_btn(L"浏览...", 462, 332, 74, 24, IDC_SPLIT_OUTDIR_BROWSE);
+        track_split(btn_out);
+        int left_inp_x = place_labeled_input(lbl_out, h_split_outdir_, L, 454 - (L + measure_label_width(L"输出目录") + GAP_LEFT), GAP_LEFT);
+        center_label_to(lbl_out, h_split_outdir_);
+        align_control_y(btn_out, 332, 24);
 
-        // Divider
         // Sharding parameters (dropdowns & input boxes ONLY - zero sliders!)
-        track_split(make_label(L"2. 分片方案与压缩设置 (2 ~ 255 片)", L, 254, 340, 24));
+        track_split(make_label(L"2. 分片方案与压缩设置 (2 ~ 255 片)", L, 372, R - L, 22));
 
-        const wchar_t* preset_labels[9]{};
-        for (int i = 0; i < 8; ++i) preset_labels[i] = kPresets[i].label;
-        preset_labels[8] = L"自定义";
+        const wchar_t* preset_labels[kPresetCount + 1]{};
+        for (int i = 0; i < kPresetCount; ++i) preset_labels[i] = kPresets[i].label;
+        preset_labels[kPresetCount] = L"自定义";
 
-        track_split(make_label(L"预设方案", L, 286, 60, 24));
-        h_split_preset_ = make_combo(preset_labels, 9, 0, 88, 284, 250, 260, IDC_SPLIT_PRESET);
+        HWND lbl_preset = make_label(L"预设方案", L, 404, 60, 24);
+        track_split(lbl_preset);
+        h_split_preset_ = make_combo(preset_labels, kPresetCount + 1, 0, left_inp_x, 404, R - left_inp_x, 260, IDC_SPLIT_PRESET);
         track_split(h_split_preset_);
 
-        track_split(make_label(L"最小恢复数 K", 350, 286, 88, 24));
+        HWND lbl_k = make_label(L"最小恢复数", L, 438, 80, 24);
+        track_split(lbl_k);
         h_split_k_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP,
-                               442, 284, 70, 240, IDC_SPLIT_EDIT_K);
-        SendMessageW(h_split_k_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"2"));
-        SendMessageW(h_split_k_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"3"));
-        SendMessageW(h_split_k_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"4"));
-        SendMessageW(h_split_k_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"5"));
+                               103, 438, 108, 240, IDC_SPLIT_EDIT_K);
+        for (const wchar_t* s : {L"2", L"3", L"4", L"5", L"10", L"20"}) {
+            SendMessageW(h_split_k_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
+        }
         set_edit_text(h_split_k_, L"3");
         track_split(h_split_k_);
 
-        track_split(make_label(L"总分片数 N", 524, 286, 76, 24));
+        HWND lbl_n = make_label(L"总分片数", 368, 438, 64, 24);
+        track_split(lbl_n);
         h_split_n_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP,
-                               604, 284, 66, 240, IDC_SPLIT_EDIT_N);
-        SendMessageW(h_split_n_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"3"));
-        SendMessageW(h_split_n_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"5"));
-        SendMessageW(h_split_n_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"7"));
-        SendMessageW(h_split_n_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"9"));
+                               428, 438, 108, 240, IDC_SPLIT_EDIT_N);
+        for (const wchar_t* s : {L"3", L"5", L"7", L"9", L"16", L"64"}) {
+            SendMessageW(h_split_n_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
+        }
         set_edit_text(h_split_n_, L"5");
         track_split(h_split_n_);
 
-        // Compression row
+        // Compression row (same left X as preset above & encrypt below, stretched to R)
         const wchar_t* comp_labels[] = {
             L"标准压缩 (MSZIP / DEFLATE)",
             L"快速压缩 (XPRESS-Huffman)",
             L"高压缩率 (LZMS)",
             L"不压缩 (仅 TAR 打包)",
         };
-        track_split(make_label(L"压缩方式", L, 324, 60, 24));
-        h_split_compress_ = make_combo(comp_labels, 4, 0, 88, 322, 250, 180, IDC_SPLIT_COMPRESS);
+        HWND lbl_comp = make_label(L"压缩方式", L, 474, 60, 24);
+        track_split(lbl_comp);
+        h_split_compress_ = make_combo(comp_labels, 4, 0, left_inp_x, 474, R - left_inp_x, 180, IDC_SPLIT_COMPRESS);
         track_split(h_split_compress_);
 
-        // Note next to compression: AONT + RS pipeline badge
-        track_split(make_label(L"管线：TAR 打包 → 压缩 → 加密 → AONT → Reed-Solomon K/N", 350, 324, 410, 24));
+        // Align Section 2 labels & inputs cleanly
+        const int kn_w = 108;
+        const int n_tw = measure_label_width(L"总分片数");
+        const int n_lbl_x = R - kn_w - GAP_RIGHT - n_tw;
+        place_labeled_input(lbl_n, h_split_n_, n_lbl_x, kn_w, GAP_RIGHT);
+        place_labeled_input(lbl_k, h_split_k_, L, kn_w, GAP_LEFT);
+        place_labeled_input(lbl_preset, h_split_preset_, L, R - left_inp_x, GAP_LEFT);
+        place_labeled_input(lbl_comp, h_split_compress_, L, R - left_inp_x, GAP_LEFT);
+        center_label_to(lbl_preset, h_split_preset_);
+        center_label_to(lbl_k, h_split_k_);
+        center_label_to(lbl_n, h_split_n_);
+        center_label_to(lbl_comp, h_split_compress_);
 
         // Encryption section
-        track_split(make_label(L"3. 可选加密与密钥方式", L, 384, 340, 24));
+        track_split(make_label(L"3. 可选加密与密钥方式", L, 544, R - L, 22));
 
         const wchar_t* enc_labels[] = {
             L"不加密 (仅 AONT 变换 + Reed-Solomon 分片)",
             L"传统密码加密 (Argon2id + AES-256-GCM)",
             L"单一密钥文件 (*.ssskey)",
-            L"分片密钥文件 (*.ssskey.001 ... 独立 Kk/Nk)",
+            L"分片密钥文件 (*.ssskey.001 ... 独立阈值/总数)",
         };
-        track_split(make_label(L"加密方式", L, 414, 60, 24));
-        h_split_encmode_ = make_combo(enc_labels, 4, 0, 88, 412, 672, 180, IDC_SPLIT_ENCMODE);
+        HWND lbl_enc = make_label(L"加密方式", L, 576, 60, 24);
+        track_split(lbl_enc);
+        h_split_encmode_ = make_combo(enc_labels, 4, 0, left_inp_x, 576, R - left_inp_x, 180, IDC_SPLIT_ENCMODE);
         track_split(h_split_encmode_);
+        place_labeled_input(lbl_enc, h_split_encmode_, L, R - left_inp_x, GAP_LEFT);
+        center_label_to(lbl_enc, h_split_encmode_);
 
         // Dynamic encryption sub-controls
-        track_split(make_label(L"输入密码", L, 452, 64, 24, -101));
-        h_split_pass1_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_TABSTOP,
-                                   94, 452, 210, 26, IDC_SPLIT_PASS1);
+        HWND lbl_p1 = make_label(L"输入密码", L, 636, 60, 24, -101);
+        track_split(lbl_p1);
+        h_split_pass1_ = make_ctrl(0, L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                   left_inp_x, 636, 176, 24, IDC_SPLIT_PASS1);
         track_split(h_split_pass1_);
+        strip_edit_border_vcenter(h_split_pass1_);
 
-        track_split(make_label(L"确认密码", 318, 452, 64, 24, -102));
-        h_split_pass2_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_TABSTOP,
-                                   386, 452, 210, 26, IDC_SPLIT_PASS2);
+        HWND lbl_p2 = make_label(L"确认密码", 306, 636, 60, 24, -102);
+        track_split(lbl_p2);
+        h_split_pass2_ = make_ctrl(0, L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                   366, 636, 170, 24, IDC_SPLIT_PASS2);
         track_split(h_split_pass2_);
+        strip_edit_border_vcenter(h_split_pass2_);
 
         const wchar_t* kdf_labels[3]{kKdfPresets[0].label, kKdfPresets[1].label, kKdfPresets[2].label};
-        track_split(make_label(L"密码强度", 610, 452, 64, 24, -103));
-        h_split_kdf_ = make_combo(kdf_labels, 3, 0, 678, 452, 82, 160, IDC_SPLIT_KDF_PRESET);
+        HWND lbl_kdf = make_label(L"密码强度", L, 670, 60, 24, -103);
+        track_split(lbl_kdf);
+        h_split_kdf_ = make_combo(kdf_labels, 3, 0, left_inp_x, 670, R - left_inp_x, 160, IDC_SPLIT_KDF_PRESET);
         track_split(h_split_kdf_);
 
+        int p1_x = place_labeled_input(lbl_p1, h_split_pass1_, L, 176, GAP_LEFT);
+        int p2_tw = measure_label_width(L"确认密码");
+        int p2_lbl_x = R - 170 - GAP_RIGHT - p2_tw;
+        if (p2_lbl_x < p1_x + 176 + 24) p2_lbl_x = p1_x + 176 + 24;
+        place_labeled_input(lbl_p2, h_split_pass2_, p2_lbl_x, R - p2_lbl_x - GAP_RIGHT - p2_tw, GAP_RIGHT);
+        place_labeled_input(lbl_kdf, h_split_kdf_, L, R - left_inp_x, GAP_LEFT);
+
+        center_label_to(lbl_p1, h_split_pass1_);
+        center_label_to(lbl_p2, h_split_pass2_);
+        center_label_to(lbl_kdf, h_split_kdf_);
+
         // Keyfile single mode
-        track_split(make_label(L"密钥路径", L, 452, 64, 24, -104));
-        h_split_keyfile_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                     94, 452, 576, 26, IDC_SPLIT_KEYFILE_PATH);
+        HWND lbl_kf = make_label(L"密钥路径", L, 636, 60, 24, -104);
+        track_split(lbl_kf);
+        h_split_keyfile_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                     left_inp_x, 636, 333, 24, IDC_SPLIT_KEYFILE_PATH);
         track_split(h_split_keyfile_);
-        track_split(make_flat_btn(L"选择位置...", 680, 452, 80, 26, IDC_SPLIT_KEYFILE_BR));
+        strip_edit_border_vcenter(h_split_keyfile_);
+        HWND btn_kf = make_flat_btn(L"选择位置...", 430, 636, 106, 24, IDC_SPLIT_KEYFILE_BR);
+        track_split(btn_kf);
+        place_labeled_input(lbl_kf, h_split_keyfile_, L, 333, GAP_LEFT);
+        center_label_to(lbl_kf, h_split_keyfile_);
+        align_control_y(btn_kf, 636, 24);
 
         // Key sharded mode
-        track_split(make_label(L"密钥目录", L, 452, 64, 24, -105));
-        h_split_keydir_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                    94, 452, 446, 26, IDC_SPLIT_KEYSHARDS_DIR);
+        HWND lbl_kd = make_label(L"密钥目录", L, 636, 60, 24, -105);
+        track_split(lbl_kd);
+        h_split_keydir_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                    left_inp_x, 636, 351, 24, IDC_SPLIT_KEYSHARDS_DIR);
         track_split(h_split_keydir_);
-        track_split(make_flat_btn(L"浏览...", 546, 452, 66, 26, IDC_SPLIT_KEYSHARDS_BR));
+        strip_edit_border_vcenter(h_split_keydir_);
+        HWND btn_kd = make_flat_btn(L"浏览...", 444, 636, 92, 24, IDC_SPLIT_KEYSHARDS_BR);
+        track_split(btn_kd);
+        place_labeled_input(lbl_kd, h_split_keydir_, L, 351, GAP_LEFT);
+        center_label_to(lbl_kd, h_split_keydir_);
+        align_control_y(btn_kd, 636, 24);
 
-        track_split(make_label(L"密钥 Kk", L, 490, 60, 24, -106));
+        HWND lbl_kk = make_label(L"密钥恢复数", L, 670, 80, 24, -106);
+        track_split(lbl_kk);
         h_split_kk_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP,
-                                94, 488, 68, 220, IDC_SPLIT_EDIT_KK);
+                                103, 670, 104, 220, IDC_SPLIT_EDIT_KK);
         for (const wchar_t* s : {L"2", L"3", L"4", L"5"}) SendMessageW(h_split_kk_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
         set_edit_text(h_split_kk_, L"3");
         track_split(h_split_kk_);
 
-        track_split(make_label(L"密钥 Nk", 172, 490, 60, 24, -107));
+        HWND lbl_nk = make_label(L"密钥分片数", 359, 670, 80, 24, -107);
+        track_split(lbl_nk);
         h_split_nk_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP,
-                                232, 488, 68, 220, IDC_SPLIT_EDIT_NK);
+                                432, 670, 104, 220, IDC_SPLIT_EDIT_NK);
         for (const wchar_t* s : {L"3", L"5", L"7", L"9"}) SendMessageW(h_split_nk_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
         set_edit_text(h_split_nk_, L"5");
         track_split(h_split_nk_);
 
         h_split_chk_also_ = make_ctrl(0, L"BUTTON", L"同时保留一份完整 .ssskey 备份",
-                                      BS_AUTOCHECKBOX | WS_TABSTOP, 316, 490, 260, 24, IDC_SPLIT_CHK_ALSO_KEY, false);
+                                      BS_AUTOCHECKBOX | WS_TABSTOP, L, 702, 320, 24, IDC_SPLIT_CHK_ALSO_KEY, false);
         track_split(h_split_chk_also_);
 
+        int kk_x = place_labeled_input(lbl_kk, h_split_kk_, L, 104, GAP_LEFT);
+        int nk_tw = measure_label_width(L"密钥分片数");
+        int nk_lbl_x = R - 104 - GAP_RIGHT - nk_tw;
+        if (nk_lbl_x < kk_x + 104 + 28) nk_lbl_x = kk_x + 104 + 28;
+        place_labeled_input(lbl_nk, h_split_nk_, nk_lbl_x, R - nk_lbl_x - GAP_RIGHT - nk_tw, GAP_RIGHT);
+        align_control_y(h_split_chk_also_, 702, 24);
+
+        center_label_to(lbl_kk, h_split_kk_);
+        center_label_to(lbl_nk, h_split_nk_);
+
         // Primary split button at bottom-right of content area
-        h_split_run_ = make_flat_btn(L"开始分片打包", 602, 526, 158, 34, IDC_SPLIT_RUN, FlatBtnStyle::Primary);
+        h_split_run_ = make_flat_btn(L"开始分片打包", 376, 732, 160, 32, IDC_SPLIT_RUN, FlatBtnStyle::Primary);
         track_split(h_split_run_);
     }
 
     void build_restore_page() {
-        const int L = 26;
-        track_restore(make_label(L"1. 选择目录或分片文件 (自动检索同目录下全部 *.sss 分片)", L, 106, 520, 24));
-        h_rst_seed_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                L, 134, 520, 26, IDC_RST_SEED_PATH);
+        const int L = 24;
+        const int R = 536;
+        const int GAP_LEFT = 14;
+
+        track_restore(make_label(L"1. 选择目录或分片文件 (自动检索同目录下全部 *.sss 分片)", L, 104, R - L, 22));
+        h_rst_seed_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                L, 136, 360, 25, IDC_RST_SEED_PATH);
         track_restore(h_rst_seed_);
-        track_restore(make_flat_btn(L"扫描目录", 554, 134, 100, 26, IDC_RST_SCAN_DIR));
-        track_restore(make_flat_btn(L"添加分片...", 662, 134, 98, 26, IDC_RST_ADD_SHARDS));
+        strip_edit_border_vcenter(h_rst_seed_);
+        track_restore(make_flat_btn(L"扫描目录", 392, 136, 68, 25, IDC_RST_SCAN_DIR));
+        track_restore(make_flat_btn(L"添加分片...", 468, 136, 68, 25, IDC_RST_ADD_SHARDS));
 
-        track_restore(make_flat_btn(L"校验本目录完整性", L, 168, 150, 26, IDC_RST_BTN_VERIFY));
-        track_restore(make_flat_btn(L"清空", 184, 168, 64, 26, IDC_RST_CLEAR));
+        track_restore(make_flat_btn(L"校验本目录完整性", L, 170, 136, 25, IDC_RST_BTN_VERIFY));
+        track_restore(make_flat_btn(L"清空", 168, 170, 60, 25, IDC_RST_CLEAR));
 
-        track_restore(make_label(L"2. 检索到的分片归档列表 (按 Archive UUID 自动归组)", L, 206, 480, 24));
+        track_restore(make_label(L"2. 检索到的分片归档列表 (按 Archive UUID 自动归组)", L, 210, R - L, 22));
         h_rst_group_list_ = make_ctrl(0, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
-                                      L, 234, 734, 84, IDC_RST_GROUP_LIST);
+                                      L, 240, R - L, 120, IDC_RST_GROUP_LIST);
         track_restore(h_rst_group_list_);
 
         h_rst_info_ = make_ctrl(0, L"STATIC", L"尚未扫描到分片文件。", SS_LEFT,
-                                L, 326, 734, 34, IDC_RST_INFO_TEXT, false);
+                                L, 368, R - L, 44, IDC_RST_INFO_TEXT, false);
         track_restore(h_rst_info_);
 
-        track_restore(make_label(L"3. 解密凭据与输出设置", L, 368, 340, 24));
-        track_restore(make_label(L"解压密码", L, 400, 66, 24, -201));
-        h_rst_pass_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_TABSTOP,
-                                96, 400, 664, 26, IDC_RST_PASS);
+        track_restore(make_label(L"3. 解密凭据与输出设置", L, 424, R - L, 22));
+        HWND lbl_rp = make_label(L"解压密码", L, 456, 60, 25, -201);
+        track_restore(lbl_rp);
+        h_rst_pass_ = make_ctrl(0, L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                90, 456, R - 90, 25, IDC_RST_PASS);
         track_restore(h_rst_pass_);
+        strip_edit_border_vcenter(h_rst_pass_);
+        int rx = place_labeled_input(lbl_rp, h_rst_pass_, L, R - 90, GAP_LEFT);
+        center_label_to(lbl_rp, h_rst_pass_);
 
-        track_restore(make_label(L"密钥文件", L, 434, 66, 24, -202));
-        h_rst_keyfile_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                   96, 434, 546, 26, IDC_RST_KEYFILE);
+        HWND lbl_rkf = make_label(L"密钥文件", L, 492, 60, 25, -202);
+        track_restore(lbl_rkf);
+        h_rst_keyfile_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                   rx, 492, 342, 25, IDC_RST_KEYFILE);
         track_restore(h_rst_keyfile_);
-        track_restore(make_flat_btn(L"选 .ssskey", 650, 434, 110, 26, IDC_RST_KEYFILE_BR));
+        strip_edit_border_vcenter(h_rst_keyfile_);
+        HWND btn_rkf = make_flat_btn(L"选 .ssskey", 440, 492, 96, 25, IDC_RST_KEYFILE_BR);
+        track_restore(btn_rkf);
+        place_labeled_input(lbl_rkf, h_rst_keyfile_, L, 342, GAP_LEFT);
+        center_label_to(lbl_rkf, h_rst_keyfile_);
 
-        track_restore(make_label(L"密钥分片", L, 468, 66, 24, -203));
-        h_rst_keyshards_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                     96, 468, 546, 26, IDC_RST_KEYSHARDS);
+        HWND lbl_rks = make_label(L"密钥分片", L, 528, 60, 25, -203);
+        track_restore(lbl_rks);
+        h_rst_keyshards_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                     rx, 528, 342, 25, IDC_RST_KEYSHARDS);
         track_restore(h_rst_keyshards_);
-        track_restore(make_flat_btn(L"选 .ssskey.*", 650, 468, 110, 26, IDC_RST_KEYSHARDS_BR));
+        strip_edit_border_vcenter(h_rst_keyshards_);
+        HWND btn_rks = make_flat_btn(L"选 .ssskey.*", 440, 528, 96, 25, IDC_RST_KEYSHARDS_BR);
+        track_restore(btn_rks);
+        place_labeled_input(lbl_rks, h_rst_keyshards_, L, 342, GAP_LEFT);
+        center_label_to(lbl_rks, h_rst_keyshards_);
 
-        track_restore(make_label(L"输出到", L, 506, 66, 24));
-        h_rst_outdir_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                  96, 504, 546, 26, IDC_RST_OUTDIR);
+        HWND lbl_ro = make_label(L"输出到", L, 564, 60, 25);
+        track_restore(lbl_ro);
+        h_rst_outdir_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                  rx, 564, 364, 25, IDC_RST_OUTDIR);
         track_restore(h_rst_outdir_);
-        track_restore(make_flat_btn(L"浏览...", 650, 504, 110, 26, IDC_RST_OUTDIR_BR));
+        strip_edit_border_vcenter(h_rst_outdir_);
+        HWND btn_ro = make_flat_btn(L"浏览...", 462, 564, 74, 25, IDC_RST_OUTDIR_BR);
+        track_restore(btn_ro);
+        place_labeled_input(lbl_ro, h_rst_outdir_, L, 364, std::max(GAP_LEFT, rx - L - measure_label_width(L"输出到")));
+        center_label_to(lbl_ro, h_rst_outdir_);
 
-        h_rst_btn_run_ = make_flat_btn(L"立即重建分片", 586, 538, 174, 34, IDC_RST_BTN_RESTORE, FlatBtnStyle::Primary);
+        h_rst_btn_run_ = make_flat_btn(L"立即重建文件", 376, 732, 160, 32, IDC_RST_BTN_RESTORE, FlatBtnStyle::Primary);
         track_restore(h_rst_btn_run_);
     }
 
     void build_keyrestore_page() {
-        const int L = 26;
-        track_keyrestore(make_label(L"1. 选择目录或密钥分片文件 (自动检索同目录下 *.ssskey.*)", L, 106, 540, 24));
-        h_krst_seed_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                 L, 134, 520, 26, IDC_KRST_SEED_PATH);
+        const int L = 24;
+        const int R = 536;
+        const int GAP_LEFT = 14;
+
+        track_keyrestore(make_label(L"1. 选择目录或密钥分片文件 (自动检索同目录下 *.ssskey.*)", L, 104, R - L, 22));
+        h_krst_seed_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                 L, 136, 360, 25, IDC_KRST_SEED_PATH);
         track_keyrestore(h_krst_seed_);
-        track_keyrestore(make_flat_btn(L"扫描目录", 554, 134, 100, 26, IDC_KRST_SCAN_DIR));
-        track_keyrestore(make_flat_btn(L"添加分片...", 662, 134, 98, 26, IDC_KRST_ADD_KEYS));
+        strip_edit_border_vcenter(h_krst_seed_);
+        track_keyrestore(make_flat_btn(L"扫描目录", 392, 136, 68, 25, IDC_KRST_SCAN_DIR));
+        track_keyrestore(make_flat_btn(L"添加分片...", 468, 136, 68, 25, IDC_KRST_ADD_KEYS));
 
-        track_keyrestore(make_flat_btn(L"清空", L, 168, 64, 26, IDC_KRST_CLEAR));
+        track_keyrestore(make_flat_btn(L"清空", L, 170, 64, 25, IDC_KRST_CLEAR));
 
-        track_keyrestore(make_label(L"2. 发现的密钥分片组 (按 Key Set UUID 自动归组)", L, 206, 480, 24));
+        track_keyrestore(make_label(L"2. 发现的密钥分片组 (按 Key Set UUID 自动归组)", L, 210, R - L, 22));
         h_krst_group_list_ = make_ctrl(0, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
-                                       L, 234, 734, 96, IDC_KRST_GROUP_LIST);
+                                       L, 240, R - L, 152, IDC_KRST_GROUP_LIST);
         track_keyrestore(h_krst_group_list_);
 
         h_krst_info_ = make_ctrl(0, L"STATIC", L"尚未扫描到密钥分片 (.ssskey.001 ...)。", SS_LEFT,
-                                 L, 338, 734, 38, IDC_KRST_INFO_TEXT, false);
+                                 L, 400, R - L, 44, IDC_KRST_INFO_TEXT, false);
         track_keyrestore(h_krst_info_);
 
-        track_keyrestore(make_label(L"3. 独立重建输出 (.ssskey)", L, 390, 340, 24));
-        track_keyrestore(make_label(L"保存为", L, 422, 66, 24));
-        h_krst_out_ = make_ctrl(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP,
-                                96, 420, 546, 26, IDC_KRST_OUT_PATH);
+        track_keyrestore(make_label(L"3. 独立重建输出 (.ssskey)", L, 464, R - L, 22));
+        HWND lbl_ko = make_label(L"保存为", L, 496, 60, 25);
+        track_keyrestore(lbl_ko);
+        h_krst_out_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
+                                90, 496, 342, 25, IDC_KRST_OUT_PATH);
         track_keyrestore(h_krst_out_);
-        track_keyrestore(make_flat_btn(L"选择路径...", 650, 420, 110, 26, IDC_KRST_OUT_BR));
+        strip_edit_border_vcenter(h_krst_out_);
+        HWND btn_ko = make_flat_btn(L"选择路径...", 440, 496, 96, 25, IDC_KRST_OUT_BR);
+        track_keyrestore(btn_ko);
+        place_labeled_input(lbl_ko, h_krst_out_, L, 342, GAP_LEFT);
+        center_label_to(lbl_ko, h_krst_out_);
 
-        track_keyrestore(make_label(L"提示：任意收集到不少于最小密钥阈值 Kk 个密钥分片即可独立重建出完整 .ssskey 密钥文件。",
-                                     L, 464, 734, 24));
+        track_keyrestore(make_label(L"提示：收集不少于最小密钥阈值个密钥分片即可独立重建 .ssskey。",
+                                     L, 534, R - L, 24));
 
-        h_krst_btn_run_ = make_flat_btn(L"独立重建密钥 (.ssskey)", 546, 530, 214, 34, IDC_KRST_BTN_RUN, FlatBtnStyle::Primary);
+        h_krst_btn_run_ = make_flat_btn(L"独立重建密钥 (.ssskey)", 312, 732, 224, 32, IDC_KRST_BTN_RUN, FlatBtnStyle::Primary);
         track_keyrestore(h_krst_btn_run_);
     }
 
@@ -652,6 +853,40 @@ private:
         show_id(-203, is_sharded); show_id(IDC_RST_KEYSHARDS, is_sharded); show_id(IDC_RST_KEYSHARDS_BR, is_sharded);
     }
 
+    static bool try_parse_exact_int(const std::wstring& s, int& out) {
+        size_t start = 0, end = s.size();
+        while (start < end && (s[start] == L' ' || s[start] == L'\t')) ++start;
+        while (end > start && (s[end - 1] == L' ' || s[end - 1] == L'\t')) --end;
+        if (start >= end) return false;
+        long val = 0;
+        for (size_t i = start; i < end; ++i) {
+            if (s[i] < L'0' || s[i] > L'9') return false;
+            val = val * 10 + (s[i] - L'0');
+            if (val > 1000000) return false;
+        }
+        out = static_cast<int>(val);
+        return true;
+    }
+
+    void sync_preset_from_kn() {
+        int kv = 0, nv = 0;
+        int matched = kPresetCount;
+        if (try_parse_exact_int(get_edit_text(h_split_k_), kv) &&
+            try_parse_exact_int(get_edit_text(h_split_n_), nv)) {
+            for (int i = 0; i < kPresetCount; ++i) {
+                if (kPresets[i].k == kv && kPresets[i].n == nv) {
+                    matched = i;
+                    break;
+                }
+            }
+        }
+        int cur = static_cast<int>(SendMessageW(h_split_preset_, CB_GETCURSEL, 0, 0));
+        if (cur != matched) {
+            SendMessageW(h_split_preset_, CB_SETCURSEL, matched, 0);
+        }
+    }
+
+#ifndef SSS_PORTABLE
     void update_shell_menu_button() {
         HWND b = GetDlgItem(hwnd_, IDC_BTN_SHELL_MENU);
         if (!b) return;
@@ -660,11 +895,12 @@ private:
         btn_states_[IDC_BTN_SHELL_MENU].style = inst ? FlatBtnStyle::Danger : FlatBtnStyle::Secondary;
         InvalidateRect(b, nullptr, TRUE);
     }
+#endif
 
     void set_status(const std::wstring& text, bool is_err = false) {
         status_text_ = text;
         status_is_error_ = is_err;
-        RECT rc = ScaleRect(0, 592, 780, 72, dpi_);
+        RECT rc = ScaleRect(0, 772, 560, 68, dpi_);
         InvalidateRect(hwnd_, &rc, TRUE);
     }
 
@@ -712,13 +948,12 @@ private:
             std::error_code ec;
             uint64_t sz = fs::is_regular_file(p, ec) ? fs::file_size(p, ec) : (5ull << 20);
             uint8_t sug_k = 3, sug_n = 5;
-            int preset_idx = 0;
-            if (sz > (100ull << 20)) { sug_k = 10; sug_n = 16; preset_idx = 4; }
-            else if (sz > (10ull << 20)) { sug_k = 5; sug_n = 9; preset_idx = 3; }
-            else if (sz < (1ull << 20)) { sug_k = 2; sug_n = 3; preset_idx = 1; }
-            SendMessageW(h_split_preset_, CB_SETCURSEL, preset_idx, 0);
+            if (sz > (100ull << 20)) { sug_k = 10; sug_n = 16; }
+            else if (sz > (10ull << 20)) { sug_k = 5; sug_n = 9; }
+            else if (sz < (1ull << 20)) { sug_k = 2; sug_n = 3; }
             set_edit_text(h_split_k_, std::to_wstring(sug_k));
             set_edit_text(h_split_n_, std::to_wstring(sug_n));
+            sync_preset_from_kn();
             InvalidateRect(hwnd_, nullptr, FALSE);
         }
     }
@@ -907,6 +1142,15 @@ private:
         // Clear password input boxes immediately after reading
         set_edit_text(h_split_pass1_, L"");
         set_edit_text(h_split_pass2_, L"");
+
+        req.confirm_large_shards = [this](uint64_t single_shard_bytes, uint8_t rk, uint8_t rn,
+                                          const std::wstring& rdir) -> bool {
+            auto* cr = new LargeShardConfirmReq{single_shard_bytes, rk, rn, rdir, false};
+            SendMessageW(hwnd_, WM_APP_CONFIRM_LARGE_SHARD, 0, reinterpret_cast<LPARAM>(cr));
+            bool ok = cr->proceed;
+            delete cr;
+            return ok;
+        };
 
         begin_worker([this, req = std::move(req)]() {
             SplitResult res;
@@ -1125,61 +1369,51 @@ private:
         // 1. Pure white background
         FillRectColor(hdc, rc, Palette::Bg);
 
-        // 2. Top Header (0..58)
-        RECT hdr{0, 0, rc.right, S(58)};
+        // 2. Top Header (0..54)
+        RECT hdr{0, 0, rc.right, S(54)};
         FillRectColor(hdc, hdr, Palette::Bg);
-        RECT hdr_line{0, S(57), rc.right, S(58)};
+        RECT hdr_line{0, S(53), rc.right, S(54)};
         FillRectColor(hdc, hdr_line, Palette::Divider);
 
         // App icon
         if (icon_app_) {
-            DrawIconEx(hdc, S(24), S(15), icon_app_, S(28), S(28), 0, nullptr, DI_NORMAL);
+            DrawIconEx(hdc, S(24), S(12), icon_app_, S(28), S(28), 0, nullptr, DI_NORMAL);
         }
 
         SetBkMode(hdc, TRANSPARENT);
         HGDIOBJ old_f = SelectObject(hdc, font_title_);
         SetTextColor(hdc, Palette::Dark);
-        RECT t_brand{S(62), S(12), S(200), S(46)};
+        RECT t_brand{S(60), S(10), S(200), S(42)};
         DrawTextW(hdc, L"SSStorage", -1, &t_brand, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
-        SelectObject(hdc, font_ui_);
-        SetTextColor(hdc, Palette::Muted);
-#ifdef _WIN64
-        const wchar_t* arch_tag = L"SecureShardStorage  ·  64-bit";
-#else
-        const wchar_t* arch_tag = L"SecureShardStorage  ·  32-bit";
-#endif
-        RECT t_sub{S(174), S(12), S(480), S(46)};
-        DrawTextW(hdc, arch_tag, -1, &t_sub, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
         // 3. Tab bar bottom divider + crisp blue 2px active tab indicator
-        RECT tab_line{0, S(98), rc.right, S(99)};
+        RECT tab_line{0, S(92), rc.right, S(93)};
         FillRectColor(hdc, tab_line, Palette::Divider);
 
         int tab_x = (active_tab_ == InitialTab::Split) ? 24
                   : (active_tab_ == InitialTab::Restore) ? 140 : 256;
-        RECT tab_ind{0, S(96), 0, S(99)};
+        RECT tab_ind{0, S(90), 0, S(93)};
         tab_ind.left = S(tab_x + 6);
         tab_ind.right = S(tab_x + 104);
         FillRectColor(hdc, tab_ind, Palette::Blue);
 
         // 4. Horizontal dividers inside Split tab & bottom status bar
         if (active_tab_ == InitialTab::Split) {
-            RECT d1{S(26), S(376), S(760), S(377)};
+            RECT d1{S(24), S(532), S(536), S(533)};
             FillRectColor(hdc, d1, Palette::Divider);
         }
 
-        // Minimalist K-of-N visual shard strip on Split tab (row y=352)
+        // Minimalist K-of-N visual shard strip on Split tab (left/right aligned with file listbox)
         if (active_tab_ == InitialTab::Split) {
             uint8_t k = parse_u8_clamped(get_edit_text(h_split_k_), 3, 1, 255);
             uint8_t n = parse_u8_clamped(get_edit_text(h_split_n_), 5, 1, 255);
             if (n < k) n = k;
-            RECT strip_bg{S(26), S(350), S(760), S(368)};
+            RECT strip_bg{S(24), S(506), S(536), S(528)};
             FillRectColor(hdc, strip_bg, Palette::Bg);
 
-            int bar_left = S(28);
-            int bar_top = S(353);
-            int bar_w = S(420);
+            int bar_left = S(24);
+            int bar_top = S(510);
+            int bar_w = S(512);
             int bar_h = S(12);
             int visible_n = std::min<int>(n, 40);
             int gap = visible_n > 20 ? 1 : 3;
@@ -1196,21 +1430,14 @@ private:
                     DrawBorderRect(hdc, cell, Palette::Dark, 1);
                 }
             }
-
-            std::wstring legend = L"K=" + std::to_wstring(k) + L" 实心必需  |  N-K="
-                + std::to_wstring(n - k) + L" 空心冗余  (共 " + std::to_wstring(n) + L" 片)";
-            SelectObject(hdc, font_ui_);
-            SetTextColor(hdc, Palette::Muted);
-            RECT leg_rc{S(460), S(348), S(760), S(370)};
-            DrawTextW(hdc, legend.c_str(), -1, &leg_rc, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
 
-        // 5. Bottom Status & Progress Bar (592..664)
-        RECT bot_line{0, S(592), rc.right, S(593)};
+        // 5. Bottom Status & Progress Bar (772..840)
+        RECT bot_line{0, S(772), rc.right, S(773)};
         FillRectColor(hdc, bot_line, Palette::Divider);
 
         // Crisp flat progress bar
-        RECT pb_bg{S(26), S(608), S(754), S(616)};
+        RECT pb_bg{S(24), S(784), S(536), S(792)};
         FillRectColor(hdc, pb_bg, Palette::Surface);
         if (progress_pct_ > 0) {
             RECT pb_fill = pb_bg;
@@ -1222,7 +1449,7 @@ private:
         // Status text
         SelectObject(hdc, font_ui_);
         SetTextColor(hdc, status_is_error_ ? Palette::Red : Palette::Text);
-        RECT st_rc{S(26), S(624), S(754), S(654)};
+        RECT st_rc{S(24), S(802), S(536), S(832)};
         DrawTextW(hdc, status_text_.c_str(), -1, &st_rc, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
         if (old_f) SelectObject(hdc, old_f);
@@ -1298,20 +1525,15 @@ private:
 
                 // Header buttons
                 if (id == IDC_BTN_ABOUT && code == BN_CLICKED) {
-                    MessageBoxW(hwnd_,
-                        L"SecureShardStorage (SSStorage) v1.0.0\r\n\r\n"
-                        L"极简黑白扁平化 · 高性能分片压缩与可选加密存储工具\r\n"
-                        L"架构：文件/文件夹 → TAR 打包 → 压缩 → 可选加密 → CSX-AONT → GF(2^8) Reed-Solomon K/N 分片\r\n"
-                        L"加密：AES-256-GCM / Argon2id (RFC 9106) / Shamir 密钥分片\r\n"
-                        L"编译架构："
 #ifdef _WIN64
-                        L"x64 (64-bit)\r\n"
+                    const wchar_t* arch_str = L"x64 (64-bit)";
 #else
-                        L"x86 (32-bit)\r\n"
+                    const wchar_t* arch_str = L"x86 (32-bit)";
 #endif
-                        , L"关于 SSStorage", MB_OK | MB_ICONINFORMATION);
+                    show_about_dialog(hwnd_, dpi_, utf8_to_wide(kVersionString), arch_str);
                     return 0;
                 }
+#ifndef SSS_PORTABLE
                 if (id == IDC_BTN_SHELL_MENU && code == BN_CLICKED) {
                     bool inst = is_context_menu_installed();
                     if (request_elevated_shell_change(!inst)) {
@@ -1323,6 +1545,7 @@ private:
                     }
                     return 0;
                 }
+#endif
 
                 // Tabs
                 if (id == IDC_TAB_SPLIT && code == BN_CLICKED) { switch_tab(InitialTab::Split); return 0; }
@@ -1366,7 +1589,7 @@ private:
                 }
                 if (id == IDC_SPLIT_PRESET && code == CBN_SELCHANGE) {
                     int sel = static_cast<int>(SendMessageW(h_split_preset_, CB_GETCURSEL, 0, 0));
-                    if (sel >= 0 && sel < 8) {
+                    if (sel >= 0 && sel < kPresetCount) {
                         set_edit_text(h_split_k_, std::to_wstring(kPresets[sel].k));
                         set_edit_text(h_split_n_, std::to_wstring(kPresets[sel].n));
                         InvalidateRect(hwnd_, nullptr, FALSE);
@@ -1375,6 +1598,7 @@ private:
                 }
                 if ((id == IDC_SPLIT_EDIT_K || id == IDC_SPLIT_EDIT_N) &&
                     (code == CBN_EDITCHANGE || code == CBN_SELCHANGE)) {
+                    sync_preset_from_kn();
                     InvalidateRect(hwnd_, nullptr, FALSE);
                     return 0;
                 }
@@ -1553,6 +1777,21 @@ private:
 
             case WM_APP_DONE: {
                 on_worker_done(reinterpret_cast<WorkerResult*>(lp));
+                return 0;
+            }
+
+            case WM_APP_CONFIRM_LARGE_SHARD: {
+                auto* cr = reinterpret_cast<LargeShardConfirmReq*>(lp);
+                if (!cr) return 0;
+                std::wstring msg = L"检测到单个分片文件大小为 " + format_size_human(cr->single_shard_bytes)
+                    + L"，已超过 4 GB（当前分片方案 " + std::to_wstring(cr->k) + L" / " + std::to_wstring(cr->n)
+                    + L"）。\r\n\r\n"
+                    + L"单片超过 4 GB 可能无法保存到 FAT32 存储设备，且重建时内存占用较大。\r\n"
+                    + L"是否仍继续分片？\r\n（如选择「否」，可调整分片方案后重试，例如调小最小恢复数）";
+                set_status(L"单片超过 4 GB，等待用户确认...");
+                int rc = MessageBoxW(hwnd_, msg.c_str(), L"单分片文件超过 4 GB 提示",
+                                     MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+                cr->proceed = (rc == IDYES);
                 return 0;
             }
 

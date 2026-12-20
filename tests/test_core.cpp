@@ -473,6 +473,14 @@ static void test_full_pipeline() {
     fs::remove_all(root);
 }
 
+static void test_large_shard_threshold() {
+    CHECK(!exceeds_large_shard_limit(0), "0 bytes must not trigger 4 GB warning");
+    CHECK(!exceeds_large_shard_limit(kLargeShardWarnBytes - 1), "4 GB - 1 must not trigger warning");
+    CHECK(!exceeds_large_shard_limit(kLargeShardWarnBytes), "exact 4 GB must not trigger warning");
+    CHECK(exceeds_large_shard_limit(kLargeShardWarnBytes + 1), "4 GB + 1 must trigger warning");
+    CHECK(exceeds_large_shard_limit(5ULL << 30), "5 GB must trigger warning");
+}
+
 int main() {
     std::cout << "Running SecureShardStorage Full Test Suite...\n";
     test_sha256();
@@ -483,6 +491,7 @@ int main() {
     test_rs_and_shamir();
     test_compress_and_tar();
     test_full_pipeline();
+    test_large_shard_threshold();
 
     if (g_failures == 0) {
         std::cout << "ALL UNIT & END-TO-END TESTS PASSED!\n";

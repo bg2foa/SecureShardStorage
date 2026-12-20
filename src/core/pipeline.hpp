@@ -35,6 +35,10 @@ struct SplitRequest {
     std::wstring key_shards_dir;          // If empty -> output_dir
     bool also_save_single_keyfile = false; // Optionally also write <base>.ssskey
     std::wstring optional_single_key_path; // Used if also_save_single_keyfile is true
+
+    // Optional confirmation hook invoked before writing shards if a single shard file exceeds 4 GB.
+    // Return true to proceed, false to cancel without writing shard files.
+    std::function<bool(uint64_t single_shard_bytes, uint8_t k, uint8_t n, const std::wstring& output_dir)> confirm_large_shards = nullptr;
 };
 
 struct SplitResult {

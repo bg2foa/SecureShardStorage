@@ -35,4 +35,6 @@ std::wstring get_edit_text(HWND edit);
 void set_edit_text(HWND edit, const std::wstring& text);
 uint8_t parse_u8_clamped(const std::wstring& s, uint8_t fallback, uint8_t lo, uint8_t hi);
 
+void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const std::wstring& arch);
+
 } // namespace sss::gui

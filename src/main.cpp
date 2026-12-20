@@ -1,6 +1,8 @@
 #include "cli/cli.hpp"
 #include "gui/app.hpp"
+#ifndef SSS_PORTABLE
 #include "shell/context_menu.hpp"
+#endif
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -48,6 +50,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
 
     int exit_code = 0;
 
+#ifndef SSS_PORTABLE
     // 1. Silent elevated HKLM shell registration/unregistration helper
     if (argc >= 3 && std::wstring(argv[1]) == L"--shell-elevated") {
         std::wstring action = argv[2];
@@ -65,6 +68,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         LocalFree(argv);
         return 0;
     }
+#endif
 
     // 3. GUI launch modes (default & right-click context menu hooks)
     if (argc <= 1) {

@@ -171,7 +171,20 @@ Status split_archive(const SplitRequest& req, SplitResult& res, const ProgressCa
     secure_zero(aont_guard.buf);
     if (!st) return st;
 
-    // 7. Write .sss.001 .. .sss.0NN files
+    // 7. Warn if single shard file exceeds 4 GB, letting user decide before writing to disk
+    const uint64_t single_shard_file_bytes =
+        static_cast<uint64_t>(kShardHeaderSizeFixed) + static_cast<uint64_t>(base_utf8.size()) +
+        static_cast<uint64_t>(rs_shards.empty() ? 0 : rs_shards[0].size()) + static_cast<uint64_t>(kTrailerSize);
+    if (exceeds_large_shard_limit(single_shard_file_bytes) && req.confirm_large_shards) {
+        if (!req.confirm_large_shards(single_shard_file_bytes, req.k, req.n, req.output_dir)) {
+            for (auto& s : rs_shards) secure_zero(s);
+            return Status::Error(StatusCode::Cancelled,
+                                 "Split cancelled: single shard size exceeds 4 GB (" +
+                                 wide_to_utf8(format_size_human(single_shard_file_bytes)) + ")");
+        }
+    }
+
+    // Write .sss.001 .. .sss.0NN files
     fs::path out_dir(req.output_dir);
     std::error_code ec;
     fs::create_directories(out_dir, ec);
