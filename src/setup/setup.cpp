@@ -10,7 +10,9 @@
 #include <shellapi.h>
 #include <commctrl.h>
 #include <uxtheme.h>
+#include <tlhelp32.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -217,6 +219,132 @@ void register_uninstall_entry(const std::wstring& install_dir) {
     RegCloseKey(h);
 }
 
+struct SemVer {
+    int major = -1;
+    int minor = 0;
+    int patch = 0;
+    bool valid() const { return major >= 0; }
+};
+
+SemVer parse_semver(const std::wstring& s) {
+    SemVer v{};
+    int parts[3] = {-1, 0, 0};
+    size_t pos = 0;
+    for (int idx = 0; idx < 3 && pos < s.size(); ++idx) {
+        size_t end = s.find(L'.', pos);
+        if (end == std::wstring::npos) end = s.size();
+        if (end == pos) return {};
+        int val = 0;
+        for (size_t i = pos; i < end; ++i) {
+            if (s[i] < L'0' || s[i] > L'9') return {};
+            val = val * 10 + (s[i] - L'0');
+        }
+        parts[idx] = val;
+        if (end < s.size()) pos = end + 1;
+        else break;
+    }
+    v.major = parts[0];
+    v.minor = parts[1];
+    v.patch = parts[2];
+    return v;
+}
+
+int compare_semver(const SemVer& a, const SemVer& b) {
+    if (a.major != b.major) return a.major < b.major ? -1 : 1;
+    if (a.minor != b.minor) return a.minor < b.minor ? -1 : 1;
+    if (a.patch != b.patch) return a.patch < b.patch ? -1 : 1;
+    return 0;
+}
+
+SemVer get_installed_semver() {
+    HKEY h = nullptr;
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
+                      L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SecureShardStorage",
+                      0, KEY_READ, &h) != ERROR_SUCCESS) {
+        return {};
+    }
+
+    auto query_sz = [&](const wchar_t* name) -> std::wstring {
+        wchar_t buf[MAX_PATH * 2]{};
+        DWORD sz = sizeof(buf);
+        DWORD type = 0;
+        if (RegQueryValueExW(h, name, nullptr, &type, reinterpret_cast<LPBYTE>(buf), &sz) == ERROR_SUCCESS &&
+            type == REG_SZ && buf[0] != L'\0') {
+            return buf;
+        }
+        return {};
+    };
+
+    std::wstring ver_str = query_sz(L"DisplayVersion");
+    std::wstring loc_str = query_sz(L"InstallLocation");
+    RegCloseKey(h);
+
+    if (ver_str.empty()) return {};
+    std::error_code ec;
+    if (!loc_str.empty() && !fs::exists(fs::path(loc_str) / L"SSStorage.exe", ec)) {
+        return {};
+    }
+    return parse_semver(ver_str);
+}
+
+std::vector<DWORD> find_running_ssstorage_pids() {
+    std::vector<DWORD> pids;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return pids;
+    PROCESSENTRY32W pe{};
+    pe.dwSize = sizeof(pe);
+    if (Process32FirstW(snap, &pe)) {
+        do {
+            if (_wcsicmp(pe.szExeFile, L"SSStorage.exe") == 0) {
+                pids.push_back(pe.th32ProcessID);
+            }
+        } while (Process32NextW(snap, &pe));
+    }
+    CloseHandle(snap);
+    return pids;
+}
+
+struct CloseEnumCtx {
+    const std::vector<DWORD>* pids = nullptr;
+};
+
+BOOL CALLBACK close_pid_windows_cb(HWND hwnd, LPARAM lp) {
+    auto* ctx = reinterpret_cast<CloseEnumCtx*>(lp);
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != 0 && ctx && ctx->pids &&
+        std::find(ctx->pids->begin(), ctx->pids->end(), pid) != ctx->pids->end()) {
+        PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    }
+    return TRUE;
+}
+
+void close_running_ssstorage_processes() {
+    std::vector<DWORD> pids = find_running_ssstorage_pids();
+    if (pids.empty()) return;
+
+    // 1. Attempt graceful close via WM_CLOSE first
+    CloseEnumCtx ctx{&pids};
+    EnumWindows(close_pid_windows_cb, reinterpret_cast<LPARAM>(&ctx));
+
+    // Wait briefly for graceful exit
+    for (int i = 0; i < 20; ++i) {
+        if (find_running_ssstorage_pids().empty()) return;
+        Sleep(100);
+    }
+
+    // 2. Force-terminate any remaining SSStorage.exe processes so file locks are released
+    for (DWORD pid : find_running_ssstorage_pids()) {
+        HANDLE hProc = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
+        if (hProc) {
+            TerminateProcess(hProc, 0);
+            WaitForSingleObject(hProc, 3000);
+            CloseHandle(hProc);
+        }
+    }
+    Sleep(200);
+}
+
 bool perform_install(const std::wstring& install_dir, bool add_context_menu,
                      bool add_start_menu, bool add_desktop, bool launch_after,
                      const std::function<void(const std::wstring&, int)>& on_status) {
@@ -256,6 +384,7 @@ bool perform_install(const std::wstring& install_dir, bool add_context_menu,
         sei.cbSize = sizeof(sei);
         sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
         sei.lpFile = exe.c_str();
+        sei.lpDirectory = install_dir.c_str();
         sei.lpParameters = L"--shell-elevated install";
         sei.nShow = SW_HIDE;
         if (ShellExecuteExW(&sei) && sei.hProcess) {
@@ -289,6 +418,13 @@ void fill_c(HDC hdc, const RECT& r, COLORREF c) {
     DeleteObject(br);
 }
 
+void draw_border_rect(HDC hdc, const RECT& rc, COLORREF c) {
+    fill_c(hdc, {rc.left, rc.top, rc.right, rc.top + 1}, c);
+    fill_c(hdc, {rc.left, rc.bottom - 1, rc.right, rc.bottom}, c);
+    fill_c(hdc, {rc.left, rc.top, rc.left + 1, rc.bottom}, c);
+    fill_c(hdc, {rc.right - 1, rc.top, rc.right, rc.bottom}, c);
+}
+
 void draw_flat_btn(const DRAWITEMSTRUCT& dis, bool primary, HFONT font) {
     HDC hdc = dis.hDC;
     RECT rc = dis.rcItem;
@@ -298,11 +434,7 @@ void draw_flat_btn(const DRAWITEMSTRUCT& dis, bool primary, HFONT font) {
     COLORREF fg = primary ? Palette::Bg : (disabled ? Palette::Muted : Palette::Text);
 
     fill_c(hdc, rc, bg);
-    RECT t{rc.left, rc.top, rc.right, rc.top + 1};
-    RECT b{rc.left, rc.bottom - 1, rc.right, rc.bottom};
-    RECT l{rc.left, rc.top, rc.left + 1, rc.bottom};
-    RECT r{rc.right - 1, rc.top, rc.right, rc.bottom};
-    fill_c(hdc, t, bd); fill_c(hdc, b, bd); fill_c(hdc, l, bd); fill_c(hdc, r, bd);
+    draw_border_rect(hdc, rc, bd);
 
     wchar_t txt[64]{};
     GetWindowTextW(dis.hwndItem, txt, 64);
@@ -311,6 +443,215 @@ void draw_flat_btn(const DRAWITEMSTRUCT& dis, bool primary, HFONT font) {
     HGDIOBJ old = SelectObject(hdc, font);
     DrawTextW(hdc, txt, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     if (old) SelectObject(hdc, old);
+    if (dis.itemState & ODS_FOCUS) {
+        RECT fr = rc;
+        InflateRect(&fr, -3, -3);
+        draw_border_rect(hdc, fr, primary ? RGB(255, 255, 255) : Palette::Dark);
+    }
+}
+
+struct PromptDlgState {
+    HWND owner = nullptr;
+    std::wstring title;
+    std::wstring message;
+    std::wstring btn_cancel_text; // empty => single button mode (only "确定")
+    HFONT font_ui = nullptr;
+    HBRUSH br_bg = nullptr;
+    HICON icon_app = nullptr;
+    UINT dpi = 96;
+    HWND h_btn_left = nullptr;
+    HWND h_btn_right = nullptr;
+    int result = 0; // 0: exit / cancel / close, 1: confirm ("确定" or "关闭并安装")
+    bool done = false;
+
+    int S(int px) const { return MulDiv(px, static_cast<int>(dpi), 96); }
+
+    static LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+        PromptDlgState* self = nullptr;
+        if (msg == WM_NCCREATE) {
+            self = static_cast<PromptDlgState*>(reinterpret_cast<CREATESTRUCTW*>(lp)->lpCreateParams);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+        } else {
+            self = reinterpret_cast<PromptDlgState*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+        }
+        if (!self) return DefWindowProcW(hwnd, msg, wp, lp);
+
+        switch (msg) {
+            case WM_CREATE: {
+                self->dpi = GetDpiForWindow(hwnd);
+                if (!self->dpi) self->dpi = 96;
+                self->font_ui = CreateFontW(-self->S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                             DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                             CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                self->br_bg = CreateSolidBrush(Palette::Bg);
+                self->icon_app = LoadIconW(self->owner ? reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(self->owner, GWLP_HINSTANCE)) : nullptr,
+                                            MAKEINTRESOURCEW(101));
+
+                auto mk_btn = [&](const wchar_t* text, int x, int y, int w, int h, int id) -> HWND {
+                    HWND b = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW,
+                                              self->S(x), self->S(y), self->S(w), self->S(h),
+                                              hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                                              reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(self->owner, GWLP_HINSTANCE)), nullptr);
+                    SendMessageW(b, WM_SETFONT, reinterpret_cast<WPARAM>(self->font_ui), TRUE);
+                    SetWindowTheme(b, L"", L"");
+                    return b;
+                };
+
+                if (self->btn_cancel_text.empty()) {
+                    self->h_btn_right = mk_btn(L"确定", 300, 98, 80, 30, IDOK);
+                } else {
+                    self->h_btn_left  = mk_btn(self->btn_cancel_text.c_str(), 128, 98, 128, 30, IDCANCEL);
+                    self->h_btn_right = mk_btn(L"关闭并安装", 268, 98, 112, 30, IDOK);
+                }
+                SetFocus(self->h_btn_right);
+                return 0;
+            }
+
+            case WM_ERASEBKGND:
+                return 1;
+
+            case WM_PAINT: {
+                PAINTSTRUCT ps{};
+                HDC hdc = BeginPaint(hwnd, &ps);
+                RECT rc{};
+                GetClientRect(hwnd, &rc);
+                fill_c(hdc, rc, Palette::Bg);
+                SetBkMode(hdc, TRANSPARENT);
+                SetTextColor(hdc, Palette::Text);
+                HGDIOBJ old = SelectObject(hdc, self->font_ui);
+                RECT tr{self->S(24), self->S(22), rc.right - self->S(24), self->S(86)};
+                DrawTextW(hdc, self->message.c_str(), -1, &tr, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+                if (old) SelectObject(hdc, old);
+                EndPaint(hwnd, &ps);
+                return 0;
+            }
+
+            case WM_CTLCOLORBTN: {
+                return reinterpret_cast<LRESULT>(self->br_bg);
+            }
+
+            case WM_MEASUREITEM: {
+                auto* mis = reinterpret_cast<MEASUREITEMSTRUCT*>(lp);
+                if (mis && mis->CtlType == ODT_BUTTON) mis->itemHeight = self->S(30);
+                return TRUE;
+            }
+
+            case WM_DRAWITEM: {
+                auto* dis = reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+                if (dis && dis->CtlType == ODT_BUTTON) {
+                    bool is_primary = (dis->CtlID == IDOK);
+                    draw_flat_btn(*dis, is_primary, self->font_ui);
+                    return TRUE;
+                }
+                break;
+            }
+
+            case WM_COMMAND: {
+                int id = LOWORD(wp);
+                if (id == IDOK) {
+                    self->result = 1;
+                    DestroyWindow(hwnd);
+                    return 0;
+                }
+                if (id == IDCANCEL) {
+                    self->result = 0;
+                    DestroyWindow(hwnd);
+                    return 0;
+                }
+                break;
+            }
+
+            case WM_KEYDOWN: {
+                if (wp == VK_ESCAPE) {
+                    self->result = 0;
+                    DestroyWindow(hwnd);
+                    return 0;
+                }
+                if (wp == VK_RETURN) {
+                    HWND f = GetFocus();
+                    if (self->h_btn_left && f == self->h_btn_left) {
+                        self->result = 0;
+                    } else {
+                        self->result = 1;
+                    }
+                    DestroyWindow(hwnd);
+                    return 0;
+                }
+                break;
+            }
+
+            case WM_CLOSE:
+                self->result = 0;
+                DestroyWindow(hwnd);
+                return 0;
+
+            case WM_DESTROY:
+                if (self->font_ui) DeleteObject(self->font_ui);
+                if (self->br_bg) DeleteObject(self->br_bg);
+                self->done = true;
+                return 0;
+        }
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+};
+
+int show_prompt_dialog(HWND owner, UINT dpi, const std::wstring& title,
+                       const std::wstring& message, const std::wstring& btn_cancel_text) {
+    HINSTANCE hinst = owner ? reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(owner, GWLP_HINSTANCE)) : GetModuleHandleW(nullptr);
+    static bool registered = false;
+    if (!registered) {
+        WNDCLASSEXW wc{};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = &PromptDlgState::Proc;
+        wc.hInstance = hinst;
+        wc.hIcon = LoadIconW(hinst, MAKEINTRESOURCEW(101));
+        wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        wc.hbrBackground = nullptr;
+        wc.lpszClassName = L"SSStoragePromptDialogClass";
+        RegisterClassExW(&wc);
+        registered = true;
+    }
+
+    PromptDlgState st;
+    st.owner = owner;
+    st.title = title;
+    st.message = message;
+    st.btn_cancel_text = btn_cancel_text;
+    st.dpi = dpi ? dpi : 96;
+
+    RECT rc{0, 0, st.S(400), st.S(148)};
+    AdjustWindowRectEx(&rc, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_DLGMODALFRAME | WS_EX_TOPMOST);
+    int w = rc.right - rc.left;
+    int h = rc.bottom - rc.top;
+
+    int x = 100, y = 100;
+    if (owner) {
+        RECT orc{};
+        GetWindowRect(owner, &orc);
+        x = orc.left + ((orc.right - orc.left) - w) / 2;
+        y = orc.top + ((orc.bottom - orc.top) - h) / 2;
+    }
+
+    if (owner) EnableWindow(owner, FALSE);
+    HWND dlg = CreateWindowExW(WS_EX_DLGMODALFRAME | WS_EX_TOPMOST, L"SSStoragePromptDialogClass",
+                                title.c_str(), WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+                                x, y, w, h, owner, nullptr, hinst, &st);
+    if (dlg) {
+        ShowWindow(dlg, SW_SHOWNORMAL);
+        UpdateWindow(dlg);
+        MSG msg{};
+        while (!st.done && GetMessageW(&msg, nullptr, 0, 0) > 0) {
+            if (!IsDialogMessageW(dlg, &msg)) {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        }
+    }
+    if (owner) {
+        EnableWindow(owner, TRUE);
+        SetActiveWindow(owner);
+    }
+    return st.result;
 }
 
 struct SetupUi {
@@ -521,10 +862,47 @@ struct SetupUi {
                     std::wstring dir(static_cast<size_t>(len), L'\0');
                     GetWindowTextW(self->h_path, dir.data(), len + 1);
                     if (dir.empty()) {
-                        MessageBoxW(hwnd, L"请指定有效的安装目录。", L"提示", MB_OK | MB_ICONWARNING);
+                        show_prompt_dialog(hwnd, self->dpi, L"提示", L"请指定有效的安装目录。", L"");
                         return 0;
                     }
 
+                    // 1. Compare installed version vs installer version
+                    const SemVer cur_ver = parse_semver(utf8_to_wide(kVersionString));
+                    const SemVer inst_ver = get_installed_semver();
+                    if (inst_ver.valid()) {
+                        const int cmp = compare_semver(cur_ver, inst_ver);
+                        if (cmp == 0) {
+                            show_prompt_dialog(hwnd, self->dpi, L"提示",
+                                               L"已安装此版本，即将退出安装程序。", L"");
+                            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                            return 0;
+                        }
+                        if (cmp < 0) {
+                            show_prompt_dialog(hwnd, self->dpi, L"提示",
+                                               L"已安装更高版本，即将退出安装程序。", L"");
+                            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                            return 0;
+                        }
+                    }
+
+                    // 2. Check whether SSStorage.exe is currently running
+                    if (!find_running_ssstorage_pids().empty()) {
+                        int choice = show_prompt_dialog(
+                            hwnd, self->dpi, L"提示",
+                            L"SecureShardStorage正在运行，是否关闭并安装？",
+                            L"退出安装程序");
+                        if (choice == 0) {
+                            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+                            return 0;
+                        }
+                        close_running_ssstorage_processes();
+                    }
+
+                    EnableWindow(self->h_path, FALSE);
+                    EnableWindow(GetDlgItem(hwnd, 102), FALSE);
+                    for (HWND chk : {self->h_chk_shell, self->h_chk_start, self->h_chk_desk, self->h_chk_launch}) {
+                        EnableWindow(chk, FALSE);
+                    }
                     EnableWindow(self->h_btn_install, FALSE);
                     EnableWindow(self->h_btn_cancel, FALSE);
                     bool sh = SendMessageW(self->h_chk_shell, BM_GETCHECK, 0, 0) == BST_CHECKED;
@@ -541,14 +919,20 @@ struct SetupUi {
 
                     if (ok) {
                         self->done = true;
-                        SetWindowTextW(self->h_btn_install, L"完成");
-                        SetWindowTextW(self->h_btn_cancel, L"关闭");
-                        EnableWindow(self->h_btn_install, TRUE);
-                        EnableWindow(self->h_btn_cancel, TRUE);
+                        SetWindowTextW(self->h_status, L"安装完成！");
+                        self->progress = 100;
+                        InvalidateRect(hwnd, nullptr, FALSE);
+                        UpdateWindow(hwnd);
+                        PostMessageW(hwnd, WM_CLOSE, 0, 0);
                     } else {
                         SetWindowTextW(self->h_status, L"安装失败，请检查目录权限。");
                         MessageBoxW(hwnd, L"安装失败，请确保您具有管理员权限且目录可写。",
                                     L"安装失败", MB_OK | MB_ICONERROR);
+                        EnableWindow(self->h_path, TRUE);
+                        EnableWindow(GetDlgItem(hwnd, 102), TRUE);
+                        for (HWND chk : {self->h_chk_shell, self->h_chk_start, self->h_chk_desk, self->h_chk_launch}) {
+                            EnableWindow(chk, TRUE);
+                        }
                         EnableWindow(self->h_btn_install, TRUE);
                         EnableWindow(self->h_btn_cancel, TRUE);
                     }
@@ -607,6 +991,14 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     }
 
     if (silent) {
+        const SemVer cur_ver = parse_semver(utf8_to_wide(kVersionString));
+        const SemVer inst_ver = get_installed_semver();
+        if (inst_ver.valid() && compare_semver(cur_ver, inst_ver) <= 0) {
+            return 0;
+        }
+        if (!find_running_ssstorage_pids().empty()) {
+            close_running_ssstorage_processes();
+        }
         std::wstring dir = custom_dir.empty() ? default_install_dir() : custom_dir;
         return perform_install(dir, true, true, true, false, nullptr) ? 0 : 1;
     }

@@ -19,10 +19,14 @@ enum class InitialTab {
 struct LaunchArgs {
     InitialTab tab = InitialTab::Split;
     std::vector<std::wstring> split_inputs;
+    bool quick_split = false;
     std::wstring restore_seed;
     std::wstring restore_output_dir;
     std::wstring restore_key_file;
+    bool restore_focus_outdir = false;
+    bool auto_verify = false;
     std::wstring key_restore_seed;
+    bool auto_verify_key = false;
 };
 
 int run_gui_window(HINSTANCE hinst, const LaunchArgs& args);

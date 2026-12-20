@@ -88,9 +88,21 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         return exit_code;
     }
 
-    if ((cmd == L"--restore" || cmd == L"--restore-gui") && argc >= 3) {
+    if (cmd == L"--quick-split" && argc >= 3) {
+        sss::gui::LaunchArgs args;
+        args.tab = sss::gui::InitialTab::Split;
+        args.quick_split = true;
+        for (int i = 2; i < argc; ++i) args.split_inputs.push_back(argv[i]);
+        exit_code = sss::gui::run_gui_window(hInstance, args);
+        LocalFree(argv);
+        return exit_code;
+    }
+
+    if ((cmd == L"--restore" || cmd == L"--restore-gui" || cmd == L"--verify") && argc >= 3) {
         sss::gui::LaunchArgs args;
         args.tab = sss::gui::InitialTab::Restore;
+        args.auto_verify = (cmd == L"--verify");
+        args.restore_focus_outdir = (cmd == L"--restore-gui");
         std::filesystem::path p(argv[2]);
         std::error_code ec;
         args.restore_seed = p.wstring();
@@ -116,9 +128,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         return exit_code;
     }
 
-    if (cmd == L"--key-restore" && argc >= 3) {
+    if ((cmd == L"--key-restore" || cmd == L"--verify-key") && argc >= 3) {
         sss::gui::LaunchArgs args;
         args.tab = sss::gui::InitialTab::KeyRestore;
+        args.auto_verify_key = (cmd == L"--verify-key");
         args.key_restore_seed = argv[2];
         exit_code = sss::gui::run_gui_window(hInstance, args);
         LocalFree(argv);

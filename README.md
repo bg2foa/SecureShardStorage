@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.2.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-v0.2.2-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - 右键任意 `*.sss` 分片或扫描目录时，按文件头内 128-bit Archive UUID 自动归组，支持多组共存、跨目录聚合、自动跳过损坏分片与完整性校验
   - 严格拦截 Zip-Slip 路径穿越与 TAR 载荷 SHA-256 校验
 - **双发行形态（x64 / x86 原生静态编译）**：
-  - **安装版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：默认安装至 `C:\Program Files\SecureShardStorage`（32 位为 `Program Files (x86)`），提供 7-Zip 风格全局 HKLM 级联右键菜单及标准系统卸载程序
+  - **安装版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：默认安装至 `C:\Program Files\SecureShardStorage`（32 位为 `Program Files (x86)`），安装完成后自动退出，内置右键菜单「SecureShardStorage → 开始创建分片」（支持任意文件、文件夹及文件夹空白背景，点击后自动打开主页面并添加至待分片列表；`.sss` / `.ssskey` / `.ssskey.*` 另支持双击打开与对应校验/重建菜单项）及标准系统卸载程序
   - **免安装独立版（`SSStorage-x64.exe` / `SSStorage-x86.exe`）**：单文件便携运行，不含右键菜单注册逻辑
 - **极简扁平化 GUI 与完整 CLI**：黑白为主、少量蓝/红点缀的扁平化界面（宽 2: 长 3 竖屏比例，支持直接拖拽文件/文件夹到窗口），并内置 `split` / `restore` / `verify` / `keygen` / `key-restore` 命令行接口
 
@@ -180,7 +180,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
   - 密钥与数据物理分离：推荐启用「分片密钥文件」（如数据 `4 / 7` + 密钥 `2 / 3`），将数据分片与密钥分片分散存放在不同地点。
   - 超大文件分片（接近或超过 4 GB）：优先选择 `10 / 16` 或 `20 / 64` 等高 $K$ 方案以压缩单片体积，避免单分片超过 FAT32 文件系统的 4 GiB 单文件上限并降低重建内存峰值。
 - **恢复前提**：重建文件与重建密钥时，所选输出目录必须已存在（程序不会自动创建不存在的输出目录），重建过程会自动跳过损坏分片并校验内层数据完整性。
-- **版本兼容**：`v0.2.1` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` / `v0.2.0` 生成的 `.sss` / `.ssskey` 文件完全兼容。
+- **版本兼容**：`v0.2.2` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` / `v0.2.0` / `v0.2.1` 生成的 `.sss` / `.ssskey` 文件完全兼容。
 
 ---
 

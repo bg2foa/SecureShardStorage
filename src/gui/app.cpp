@@ -5,9 +5,6 @@
 #include "../core/compress.hpp"
 #include "../core/format.hpp"
 #include "../core/pipeline.hpp"
-#ifndef SSS_PORTABLE
-#include "../shell/context_menu.hpp"
-#endif
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -37,6 +34,7 @@ constexpr UINT WM_APP_PROGRESS            = WM_APP + 10;
 constexpr UINT WM_APP_DONE                = WM_APP + 11;
 constexpr UINT WM_APP_CONFIRM_LARGE_SHARD = WM_APP + 12;
 constexpr UINT WM_APP_KN_SYNC             = WM_APP + 13;
+constexpr UINT WM_APP_AUTO_ACTION         = WM_APP + 14;
 
 constexpr uint8_t kMaxKeyShards = 64;
 
@@ -90,9 +88,6 @@ struct LargeShardConfirmReq {
 enum ControlId : int {
     // Header & Tabs
     IDC_BTN_ABOUT      = 1002,
-#ifndef SSS_PORTABLE
-    IDC_BTN_SHELL_MENU = 1001,
-#endif
     IDC_TAB_SPLIT      = 1010,
     IDC_TAB_RESTORE    = 1011,
     IDC_TAB_KEYRESTORE = 1012,
@@ -594,12 +589,8 @@ private:
         brush_surface_ = CreateSolidBrush(Palette::Surface);
         icon_app_ = LoadIconW(hinst_, MAKEINTRESOURCEW(101));
 
-        // Header right buttons
+        // Header right button (About)
         make_flat_btn(L"关于", 448, 12, 64, 30, IDC_BTN_ABOUT, FlatBtnStyle::Ghost);
-#ifndef SSS_PORTABLE
-        make_flat_btn(is_context_menu_installed() ? L"卸载右键菜单 (全局)" : L"安装右键菜单 (全局)",
-                      274, 12, 166, 30, IDC_BTN_SHELL_MENU, FlatBtnStyle::Secondary);
-#endif
 
         // Tabs
         make_flat_btn(L"分片打包", 24, 58, 110, 30, IDC_TAB_SPLIT, FlatBtnStyle::Ghost);
@@ -1366,17 +1357,6 @@ private:
         kn_checking_ = false;
     }
 
-#ifndef SSS_PORTABLE
-    void update_shell_menu_button() {
-        HWND b = GetDlgItem(hwnd_, IDC_BTN_SHELL_MENU);
-        if (!b) return;
-        bool inst = is_context_menu_installed();
-        SetWindowTextW(b, inst ? L"卸载右键菜单 (全局)" : L"安装右键菜单 (全局)");
-        btn_states_[IDC_BTN_SHELL_MENU].style = inst ? FlatBtnStyle::Danger : FlatBtnStyle::Secondary;
-        InvalidateRect(b, nullptr, TRUE);
-    }
-#endif
-
     void set_status(const std::wstring& text, bool is_err = false, bool is_kn_err = false) {
         status_text_ = text;
         status_is_error_ = is_err;
@@ -1397,6 +1377,33 @@ private:
     void apply_launch_args() {
         if (launch_args_.tab == InitialTab::Split) {
             for (const auto& p : launch_args_.split_inputs) add_split_input(p);
+            if (!split_inputs_.empty()) {
+                SendMessageW(h_split_list_, LB_SETCURSEL, 0, 0);
+                BringWindowToTop(hwnd_);
+                SetForegroundWindow(hwnd_);
+                SetFocus(h_split_list_);
+            }
+            if (launch_args_.quick_split && !split_inputs_.empty()) {
+                fs::path first_p = fs::path(split_inputs_[0]).lexically_normal();
+                fs::path parent = first_p.parent_path();
+                if (parent.empty()) parent = fs::current_path();
+                std::wstring base = first_p.filename().wstring();
+                if (base.empty()) base = L"archive";
+                set_edit_text(h_split_outdir_, (parent / (base + L"_SSStorage")).wstring());
+
+                kn_sync_suppress_ = true;
+                last_valid_k_ = 3;
+                last_valid_n_ = 5;
+                set_edit_text(h_split_k_, L"3");
+                set_edit_text(h_split_n_, L"5");
+                kn_sync_suppress_ = false;
+                sync_preset_from_kn();
+                update_split_dynamic_ui();
+                set_status(L"右键快速分片模式（默认 3/5 不加密），准备开始分片打包...");
+                PostMessageW(hwnd_, WM_APP_AUTO_ACTION, 1, 0);
+            } else if (!split_inputs_.empty()) {
+                set_status(L"已从右键菜单添加 " + std::to_wstring(split_inputs_.size()) + L" 个文件/文件夹至待分片列表。");
+            }
         } else if (launch_args_.tab == InitialTab::Restore) {
             if (!launch_args_.restore_output_dir.empty()) set_edit_text(h_rst_outdir_, launch_args_.restore_output_dir);
             if (!launch_args_.restore_key_file.empty()) set_edit_text(h_rst_keyfile_, launch_args_.restore_key_file);
@@ -1404,23 +1411,35 @@ private:
                 set_edit_text(h_rst_seed_, launch_args_.restore_seed);
                 scan_restore_path(launch_args_.restore_seed);
             }
+            if (launch_args_.restore_focus_outdir && h_rst_outdir_) {
+                SetFocus(h_rst_outdir_);
+                SendMessageW(h_rst_outdir_, EM_SETSEL, 0, -1);
+            }
+            if (launch_args_.auto_verify && !rst_groups_.empty()) {
+                PostMessageW(hwnd_, WM_APP_AUTO_ACTION, 2, 0);
+            }
         } else if (launch_args_.tab == InitialTab::KeyRestore) {
             if (!launch_args_.key_restore_seed.empty()) {
                 set_edit_text(h_krst_seed_, launch_args_.key_restore_seed);
                 scan_keyrestore_path(launch_args_.key_restore_seed);
+            }
+            if (launch_args_.auto_verify_key && !krst_groups_.empty()) {
+                PostMessageW(hwnd_, WM_APP_AUTO_ACTION, 3, 0);
             }
         }
     }
 
     void add_split_input(const std::wstring& path) {
         if (path.empty()) return;
-        if (std::find(split_inputs_.begin(), split_inputs_.end(), path) != split_inputs_.end()) return;
-        split_inputs_.push_back(path);
-        SendMessageW(h_split_list_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(path.c_str()));
+        std::wstring norm_path = fs::path(path).lexically_normal().wstring();
+        if (norm_path.empty()) norm_path = path;
+        if (std::find(split_inputs_.begin(), split_inputs_.end(), norm_path) != split_inputs_.end()) return;
+        split_inputs_.push_back(norm_path);
+        SendMessageW(h_split_list_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(norm_path.c_str()));
 
         // Auto-populate output dir, key dir, key path, and K/N defaults from first added item
         if (split_inputs_.size() == 1) {
-            fs::path p(path);
+            fs::path p(norm_path);
             fs::path parent = p.parent_path();
             if (parent.empty()) parent = fs::current_path();
             if (get_edit_text(h_split_outdir_).empty()) {
@@ -2234,19 +2253,6 @@ private:
                     show_about_dialog(hwnd_, dpi_, utf8_to_wide(kVersionString), arch_str);
                     return 0;
                 }
-#ifndef SSS_PORTABLE
-                if (id == IDC_BTN_SHELL_MENU && code == BN_CLICKED) {
-                    bool inst = is_context_menu_installed();
-                    if (request_elevated_shell_change(!inst)) {
-                        update_shell_menu_button();
-                        set_status(!inst ? L"已成功为所有用户注册 Windows 右键菜单 (HKLM)。"
-                                         : L"已成功卸载全局 Windows 右键菜单。");
-                    } else {
-                        set_status(L"未更改右键菜单（可能取消了管理员授权）。", true);
-                    }
-                    return 0;
-                }
-#endif
 
                 // Tabs
                 if (id == IDC_TAB_SPLIT && code == BN_CLICKED) { switch_tab(InitialTab::Split); return 0; }
@@ -2544,6 +2550,17 @@ private:
                     }
                 }
                 break;
+
+            case WM_APP_AUTO_ACTION: {
+                if (wp == 1) {
+                    start_split_worker();
+                } else if (wp == 2) {
+                    start_verify_worker();
+                } else if (wp == 3) {
+                    start_verify_key_shards_worker();
+                }
+                return 0;
+            }
 
             case WM_APP_KN_SYNC: {
                 kn_sync_posted_ = false;

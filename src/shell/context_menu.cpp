@@ -12,6 +12,8 @@ namespace sss {
 namespace {
 
 constexpr const wchar_t* kClassesKey = L"Software\\Classes";
+constexpr const wchar_t* kMenuKeyName = L"SecureShardStorage";
+constexpr const wchar_t* kMenuDisplayName = L"SecureShardStorage";
 
 Status set_reg_sz(HKEY root, const std::wstring& subkey, const wchar_t* value_name, const std::wstring& value) {
     HKEY hKey = nullptr;
@@ -42,41 +44,102 @@ struct MenuItemSpec {
     const wchar_t* id;
     const wchar_t* label;
     std::wstring args_template; // e.g. L"--split \"%1\""
+    bool separator_before = false;
 };
 
-Status write_cascading_verb(
-    const std::wstring& root_subkey,
+Status write_subcommands_menu(
+    const std::wstring& menu_progid,
     const std::wstring& exe_path,
     const std::vector<MenuItemSpec>& items) {
 
-    const std::wstring icon_val = L"\"" + exe_path + L"\",0";
-
-    Status st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, nullptr, L"SSStorage");
-    if (!st) return st;
-    st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, L"MUIVerb", L"SSStorage");
-    if (!st) return st;
-    st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, L"Icon", icon_val);
-    if (!st) return st;
-    st = set_reg_empty_sz(HKEY_LOCAL_MACHINE, root_subkey, L"SubCommands");
-    if (!st) return st;
-    st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, L"Position", L"Top");
-    if (!st) return st;
+    delete_reg_tree(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\" + menu_progid);
 
     for (const auto& item : items) {
-        std::wstring item_key = root_subkey + L"\\shell\\" + item.id;
+        std::wstring item_key = std::wstring(kClassesKey) + L"\\" + menu_progid + L"\\shell\\" + item.id;
         std::wstring cmd_key = item_key + L"\\command";
 
-        st = set_reg_sz(HKEY_LOCAL_MACHINE, item_key, nullptr, item.label);
+        Status st = set_reg_sz(HKEY_LOCAL_MACHINE, item_key, nullptr, item.label);
         if (!st) return st;
-        st = set_reg_sz(HKEY_LOCAL_MACHINE, item_key, L"Icon", icon_val);
+        st = set_reg_sz(HKEY_LOCAL_MACHINE, item_key, L"MUIVerb", item.label);
         if (!st) return st;
+        st = set_reg_sz(HKEY_LOCAL_MACHINE, item_key, L"Icon", L"\"" + exe_path + L"\",0");
+        if (!st) return st;
+        if (item.separator_before) {
+            st = set_reg_sz(HKEY_LOCAL_MACHINE, item_key, L"CommandFlags", L"32"); // ECF_SEPARATORBEFORE
+            if (!st) return st;
+        }
 
-        std::wstring cmd_line = L"\"" + exe_path + L"\" " + item.args_template;
+        std::wstring cmd_line = L"\"" + exe_path + L"\"";
+        if (!item.args_template.empty()) {
+            cmd_line += L" " + item.args_template;
+        }
         st = set_reg_sz(HKEY_LOCAL_MACHINE, cmd_key, nullptr, cmd_line);
         if (!st) return st;
     }
 
     return Status::OK();
+}
+
+Status write_cascading_verb(
+    const std::wstring& root_subkey,
+    const std::wstring& exe_path,
+    const std::wstring& menu_progid,
+    bool allow_multiselect = false) {
+
+    const std::wstring icon_val = L"\"" + exe_path + L"\",0";
+
+    Status st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, nullptr, kMenuDisplayName);
+    if (!st) return st;
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, L"MUIVerb", kMenuDisplayName);
+    if (!st) return st;
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, L"Icon", icon_val);
+    if (!st) return st;
+    // Use Windows 7/10/11 recommended ExtendedSubCommandsKey (do NOT set empty SubCommands="")
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, L"ExtendedSubCommandsKey", menu_progid);
+    if (!st) return st;
+    st = set_reg_empty_sz(HKEY_LOCAL_MACHINE, root_subkey, L"NeverDefault");
+    if (!st) return st;
+    if (allow_multiselect) {
+        st = set_reg_sz(HKEY_LOCAL_MACHINE, root_subkey, L"MultiSelectModel", L"Player");
+        if (!st) return st;
+    }
+
+    return Status::OK();
+}
+
+void notify_shell_assoc_changed() {
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
+    DWORD_PTR res = 0;
+    SendMessageTimeoutW(HWND_BROADCAST, WM_SETTINGCHANGE, 0,
+                        reinterpret_cast<LPARAM>(L"Software\\Classes"),
+                        SMTO_ABORTIFHUNG, 3000, &res);
+}
+
+void delete_all_menu_keys(HKEY root) {
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\*\\shell\\" + kMenuKeyName);
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\Directory\\shell\\" + kMenuKeyName);
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\Directory\\Background\\shell\\" + kMenuKeyName);
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.sss\\shell\\" + kMenuKeyName);
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.ssskey\\shell\\" + kMenuKeyName);
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.ssskey.*\\shell\\" + kMenuKeyName);
+
+    // Delete ExtendedSubCommandsKey submenu definitions
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SecureShardStorage.Menu.File");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SecureShardStorage.Menu.Bg");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SecureShardStorage.Menu.Shard");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SecureShardStorage.Menu.Key");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SecureShardStorage.Menu.KeyShard");
+
+    // Clean up legacy key names from previous versions
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\*\\shell\\SSStorage");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\Directory\\shell\\SSStorage");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\Directory\\Background\\shell\\SSStorage");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.sss\\shell\\SSStorage");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.ssskey\\shell\\SSStorage");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.ssskey.*\\shell\\SSStorage");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\*\\shell\\SSStorageSplit");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\Directory\\shell\\SSStorageSplit");
+    delete_reg_tree(root, std::wstring(kClassesKey) + L"\\Directory\\Background\\shell\\SSStorageSplit");
 }
 
 } // namespace
@@ -104,10 +167,16 @@ bool is_process_elevated() {
 
 bool is_context_menu_installed() {
     HKEY hKey = nullptr;
-    const std::wstring key_path = std::wstring(kClassesKey) + L"\\*\\shell\\SSStorage";
+    const std::wstring key_path = std::wstring(kClassesKey) + L"\\*\\shell\\" + kMenuKeyName;
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, key_path.c_str(), 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        wchar_t buf[64]{};
+        DWORD sz = sizeof(buf);
+        DWORD type = 0;
+        bool ok = (RegQueryValueExW(hKey, L"ExtendedSubCommandsKey", nullptr, &type,
+                                    reinterpret_cast<LPBYTE>(buf), &sz) == ERROR_SUCCESS &&
+                   type == REG_SZ && buf[0] != L'\0');
         RegCloseKey(hKey);
-        return true;
+        if (ok) return true;
     }
     return false;
 }
@@ -120,36 +189,41 @@ Status install_context_menu_hklm(const std::wstring& exe_path) {
         return Status::Error(StatusCode::IoError, "Administrator privileges (HKLM) are required");
     }
 
+    // Remove any legacy menu keys before installing clean entries
+    delete_all_menu_keys(HKEY_LOCAL_MACHINE);
+
     const std::wstring icon_val = L"\"" + exe_path + L"\",0";
+    const std::wstring menu_suffix = std::wstring(L"\\shell\\") + kMenuKeyName;
 
-    // 1. Files (*\shell\SSStorage) & Folders (Directory\shell\SSStorage)
-    const std::vector<MenuItemSpec> file_folder_items = {
-        {L"01splitgui",   L"打包并分片 (GUI)...",           L"--split \"%1\""},
-        {L"02splitquick", L"快速分片打包 (默认 3/5)...",    L"split --quick \"%1\""},
-        {L"03restore",    L"重建分片 (自动检索本目录)...",  L"--restore \"%1\""},
-        {L"04keyrestore", L"重建密钥...",                   L"--key-restore \"%1\""},
+    // 1. All Files (*\shell\SecureShardStorage) & Folders (Directory\shell\SecureShardStorage)
+    const std::vector<MenuItemSpec> split_only_items = {
+        {L"01split", L"开始创建分片", L"--split \"%1\"", false},
     };
-
-    Status st = write_cascading_verb(
-        std::wstring(kClassesKey) + L"\\*\\shell\\SSStorage", exe_path, file_folder_items);
+    Status st = write_subcommands_menu(L"SecureShardStorage.Menu.File", exe_path, split_only_items);
     if (!st) return st;
 
     st = write_cascading_verb(
-        std::wstring(kClassesKey) + L"\\Directory\\shell\\SSStorage", exe_path, file_folder_items);
+        std::wstring(kClassesKey) + L"\\*" + menu_suffix, exe_path, L"SecureShardStorage.Menu.File", true);
     if (!st) return st;
 
-    // 2. Folder background (Directory\Background\shell\SSStorage)
+    st = write_cascading_verb(
+        std::wstring(kClassesKey) + L"\\Directory" + menu_suffix, exe_path, L"SecureShardStorage.Menu.File", true);
+    if (!st) return st;
+
+    // 2. Folder background (Directory\Background\shell\SecureShardStorage)
     const std::vector<MenuItemSpec> bg_items = {
-        {L"01restorebg",    L"重建当前目录分片...", L"--restore \"%V\""},
-        {L"02keyrestorebg", L"重建当前目录密钥...", L"--key-restore \"%V\""},
-        {L"03opengui",      L"打开 SSStorage",       L""},
+        {L"01splitbg", L"开始创建分片", L"--split \"%V\"", false},
     };
+    st = write_subcommands_menu(L"SecureShardStorage.Menu.Bg", exe_path, bg_items);
+    if (!st) return st;
     st = write_cascading_verb(
-        std::wstring(kClassesKey) + L"\\Directory\\Background\\shell\\SSStorage", exe_path, bg_items);
+        std::wstring(kClassesKey) + L"\\Directory\\Background" + menu_suffix, exe_path, L"SecureShardStorage.Menu.Bg", false);
     if (!st) return st;
 
-    // 3. .sss private extension & ProgID (SSStorage.Shard)
+    // 3. .sss private extension, ProgID & SystemFileAssociations (SSStorage.Shard)
     st = set_reg_sz(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\.sss", nullptr, L"SSStorage.Shard");
+    if (!st) return st;
+    st = set_reg_empty_sz(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\.sss\\OpenWithProgids", L"SSStorage.Shard");
     if (!st) return st;
 
     const std::wstring prog_shard = std::wstring(kClassesKey) + L"\\SSStorage.Shard";
@@ -157,18 +231,32 @@ Status install_context_menu_hklm(const std::wstring& exe_path) {
     if (!st) return st;
     st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_shard + L"\\DefaultIcon", nullptr, icon_val);
     if (!st) return st;
-
-    const std::vector<MenuItemSpec> shard_items = {
-        {L"01restore",    L"重建分片 (自动检索本目录)...",    L"--restore \"%1\""},
-        {L"02restoregui", L"重建分片到指定目录 (GUI)...",     L"--restore-gui \"%1\""},
-        {L"03verify",     L"校验本目录分片完整性",           L"verify \"%1\""},
-        {L"04split",      L"打包并分片其他文件 (GUI)...",     L"--split \"%1\""},
-    };
-    st = write_cascading_verb(prog_shard + L"\\shell\\SSStorage", exe_path, shard_items);
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_shard + L"\\shell\\open", nullptr, L"打开并重建分片");
+    if (!st) return st;
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_shard + L"\\shell\\open", L"Icon", icon_val);
+    if (!st) return st;
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_shard + L"\\shell\\open\\command", nullptr,
+                    L"\"" + exe_path + L"\" --restore \"%1\"");
     if (!st) return st;
 
-    // 4. .ssskey private extension & ProgID (SSStorage.Key)
+    const std::vector<MenuItemSpec> shard_items = {
+        {L"01split",      L"开始创建分片",                L"",                     false},
+        {L"02restore",    L"重建分片 (自动检索本目录)...", L"--restore \"%1\"",     false},
+        {L"03verify",     L"校验本目录分片完整性",        L"--verify \"%1\"",      false},
+        {L"04restoregui", L"重建分片到指定目录 (GUI)...",  L"--restore-gui \"%1\"", false},
+    };
+    st = write_subcommands_menu(L"SecureShardStorage.Menu.Shard", exe_path, shard_items);
+    if (!st) return st;
+    st = write_cascading_verb(prog_shard + menu_suffix, exe_path, L"SecureShardStorage.Menu.Shard", false);
+    if (!st) return st;
+    st = write_cascading_verb(std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.sss" + menu_suffix,
+                              exe_path, L"SecureShardStorage.Menu.Shard", false);
+    if (!st) return st;
+
+    // 4. .ssskey private extension, ProgID & SystemFileAssociations (SSStorage.Key)
     st = set_reg_sz(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\.ssskey", nullptr, L"SSStorage.Key");
+    if (!st) return st;
+    st = set_reg_empty_sz(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\.ssskey\\OpenWithProgids", L"SSStorage.Key");
     if (!st) return st;
 
     const std::wstring prog_key = std::wstring(kClassesKey) + L"\\SSStorage.Key";
@@ -176,21 +264,50 @@ Status install_context_menu_hklm(const std::wstring& exe_path) {
     if (!st) return st;
     st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_key + L"\\DefaultIcon", nullptr, icon_val);
     if (!st) return st;
-
-    const std::vector<MenuItemSpec> key_items = {
-        {L"01usekey",  L"使用此密钥重建分片...", L"--restore-with-key \"%1\""},
-        {L"02opengui", L"打开 SSStorage",         L""},
-    };
-    st = write_cascading_verb(prog_key + L"\\shell\\SSStorage", exe_path, key_items);
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_key + L"\\shell\\open", nullptr, L"使用此密钥重建分片");
+    if (!st) return st;
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_key + L"\\shell\\open", L"Icon", icon_val);
+    if (!st) return st;
+    st = set_reg_sz(HKEY_LOCAL_MACHINE, prog_key + L"\\shell\\open\\command", nullptr,
+                    L"\"" + exe_path + L"\" --restore-with-key \"%1\"");
     if (!st) return st;
 
-    // 5. Application branding (Windows 10/11 "显示更多选项" / Open With)
+    const std::vector<MenuItemSpec> key_items = {
+        {L"01split",   L"开始创建分片",           L"",                           false},
+        {L"02usekey",  L"使用此密钥重建分片...",   L"--restore-with-key \"%1\"", false},
+        {L"03restore", L"打开重建文件页签...",     L"--restore \"%1\"",           false},
+    };
+    st = write_subcommands_menu(L"SecureShardStorage.Menu.Key", exe_path, key_items);
+    if (!st) return st;
+    st = write_cascading_verb(prog_key + menu_suffix, exe_path, L"SecureShardStorage.Menu.Key", false);
+    if (!st) return st;
+    st = write_cascading_verb(std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.ssskey" + menu_suffix,
+                              exe_path, L"SecureShardStorage.Menu.Key", false);
+    if (!st) return st;
+
+    // 5. .ssskey.* sharded key files (SystemFileAssociations\.ssskey.*\shell\SecureShardStorage)
+    const std::vector<MenuItemSpec> keyshard_items = {
+        {L"01split",      L"开始创建分片",                L"",                     false},
+        {L"02keyrestore", L"重建密钥 (自动检索本目录)...", L"--key-restore \"%1\"", false},
+        {L"03verifykey",  L"校验本目录密钥分片完整性",    L"--verify-key \"%1\"",  false},
+        {L"04restore",    L"使用本目录密钥分片重建文件...", L"--restore \"%1\"",     false},
+    };
+    st = write_subcommands_menu(L"SecureShardStorage.Menu.KeyShard", exe_path, keyshard_items);
+    if (!st) return st;
+    st = write_cascading_verb(std::wstring(kClassesKey) + L"\\SystemFileAssociations\\.ssskey.*" + menu_suffix,
+                              exe_path, L"SecureShardStorage.Menu.KeyShard", false);
+    if (!st) return st;
+
+    // 6. Application branding (Windows 10/11 Open With / SupportedTypes)
     const std::wstring app_key = std::wstring(kClassesKey) + L"\\Applications\\SSStorage.exe";
     set_reg_sz(HKEY_LOCAL_MACHINE, app_key, L"FriendlyAppName", L"SSStorage");
     set_reg_sz(HKEY_LOCAL_MACHINE, app_key + L"\\DefaultIcon", nullptr, icon_val);
     set_reg_sz(HKEY_LOCAL_MACHINE, app_key + L"\\shell\\open\\command", nullptr, L"\"" + exe_path + L"\" \"%1\"");
+    set_reg_empty_sz(HKEY_LOCAL_MACHINE, app_key + L"\\SupportedTypes", L".sss");
+    set_reg_empty_sz(HKEY_LOCAL_MACHINE, app_key + L"\\SupportedTypes", L".ssskey");
+    set_reg_empty_sz(HKEY_LOCAL_MACHINE, app_key + L"\\SupportedTypes", L".ssskey.*");
 
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    notify_shell_assoc_changed();
     return Status::OK();
 }
 
@@ -199,9 +316,7 @@ Status uninstall_context_menu_hklm() {
         return Status::Error(StatusCode::IoError, "Administrator privileges (HKLM) are required");
     }
 
-    delete_reg_tree(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\*\\shell\\SSStorage");
-    delete_reg_tree(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\Directory\\shell\\SSStorage");
-    delete_reg_tree(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\Directory\\Background\\shell\\SSStorage");
+    delete_all_menu_keys(HKEY_LOCAL_MACHINE);
 
     // Remove .sss / .ssskey ProgID links only if still pointing to SSStorage
     auto remove_if_ours = [](const std::wstring& ext_key, const wchar_t* expected_prog) {
@@ -226,7 +341,7 @@ Status uninstall_context_menu_hklm() {
     delete_reg_tree(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\SSStorage.Key");
     delete_reg_tree(HKEY_LOCAL_MACHINE, std::wstring(kClassesKey) + L"\\Applications\\SSStorage.exe");
 
-    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    notify_shell_assoc_changed();
     return Status::OK();
 }
 
