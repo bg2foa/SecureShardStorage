@@ -31,6 +31,44 @@
 
 ---
 
+## How It Works & Security Model
+
+Rather than merely slicing files into raw chunks, SSStorage chains **safe archiving, compression, optional encryption, an All-Or-Nothing Transform (AONT), and erasure-coded sharding** into one end-to-end pipeline:
+
+```text
+Files / Folders
+  --> 1. Safe TAR Packing --> 2. Native Compression --> 3. Optional Encryption
+  --> 4. CSX-AONT Transform --> 5. Cauchy Reed-Solomon (K-of-N) Sharding
+```
+
+### 1. Pack First, Compress Second (TAR + `cabinet.dll`)
+- **Single-stream efficiency**: Single files and nested folders are packed into one deterministic TAR byte stream before compression, preserving full compression context across the archive instead of resetting at shard boundaries.
+- **Tamper & Zip-Slip protection**: Before extraction, SSStorage verifies an authenticated inner SHA-256 digest of the TAR stream and rejects absolute paths or `..` traversal entries (Zip-Slip protection).
+
+### 2. Encryption & Key Protection Modes
+- **Password mode (Argon2id + AES-256-GCM)**: Passwords are never used directly as raw keys. Instead, **Argon2id** (verified against RFC 9106; presets: Fast `16 MB, t=2, p=2`, Standard `64 MB, t=3, p=2`, High `256 MB, t=4, p=2`) derives a 256-bit key to resist GPU/ASIC brute-force attacks, followed by hardware-accelerated Windows CNG **AES-256-GCM** with archive header metadata bound as **AAD** (Additional Authenticated Data) so any tampering is rejected immediately.
+- **Single Key File (`*.ssskey`)**: Generates a 256-bit AES key directly from the OS CSPRNG and binds it to a 128-bit Key Set UUID — ideal for storing the key separately from data shards.
+- **Sharded Key Files (`*.ssskey.001` .. `.064`, Shamir's Secret Sharing over $K_k$-of-$N_k$)**: Splits the 256-bit key across an independent $GF(2^8)$ field (`0x11B`) into up to 64 key shares. Any $\ge K_k$ shares reconstruct the exact key via Lagrange interpolation, while fewer than $K_k$ shares reveal zero information about the key in the information-theoretic sense.
+
+### 3. Why CSX-AONT (All-Or-Nothing Transform) Before Sharding?
+- Plain Reed-Solomon sharding alone leaves fragments of the original bytes inside individual shards; an attacker holding a subset of shards could still inspect headers or partial plaintext structure.
+- **CSX-AONT** applies a reversible chained mixing transform with an authenticated SHA-256 trailer over $GF(2^8)$. Because each step depends on prior blocks, **recovering fewer than $K$ valid shards (even $K-1$) cascades errors across the entire inverse transform**, making it impossible to extract any usable piece of the original archive below the threshold.
+
+### 4. Cauchy Reed-Solomon $K$-of-$N$ Sharding & Fault Tolerance
+- The CSX-AONT output is divided into $K$ equal-sized blocks, and an $GF(2^8)$ (`0x11D`) $K \times N$ **Cauchy matrix** generates $N$ output shards (the first $K$ are systematic data shards; the remaining $N-K$ are linear parity shards).
+- **Any $K$ valid shards recover everything**: As long as at least $K$ intact shards survive, solving the linear system reconstructs the full payload losslessly — tolerating up to $N-K$ missing or corrupted shards.
+- **Automatic corruption skipping**: Every shard carries an independent 32-byte SHA-256 trailer. During restore, damaged shards fail SHA-256 verification and are skipped automatically as long as at least $K$ valid shards remain.
+- **Space & shard-size trade-off**: If the compressed/encrypted payload is $S$ bytes:
+  - Total storage is roughly $\frac{N}{K} \cdot S$ (e.g., `3 / 5` uses ~1.67× storage and survives 2 lost shards; `4 / 7` uses ~1.75× storage and survives 3 lost shards).
+  - Each shard is roughly $\frac{S}{K} + \text{header/trailer overhead}$ — **increasing $K$ makes individual shards smaller**, while decreasing $K$ increases per-shard size and peak restore memory.
+
+### 5. Dual Thresholds ($K$ for Data, $K_k$ for Keys)
+When Sharded Key Files are enabled, data shards and key shards have independent thresholds:
+- **Two-factor separation**: Possessing $K$ data shards is useless without $K_k$ key shards, and holding $K_k$ key shards alone exposes no user data.
+- **Flexible restore paths**: Reconstruct a standalone `.ssskey` first in the **Restore Key** tab (reusable across multiple archives), or pass `.ssskey.*` shards directly in the **Restore Files** tab for one-step decryption (SSStorage also saves the reconstructed `.ssskey` into the output folder automatically).
+
+---
+
 ## File Format Overview
 
 | Artifact | Extension | Description |
@@ -129,7 +167,11 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
 
 ## Usage Notes
 
-- **Large Shard Size (> 4 GB)**: Individual shards larger than 4 GB cannot be stored on FAT32 drives and increase peak RAM usage during reconstruction. For very large files, consider reducing $K$ or adjusting your $K/N$ ratio.
+- **Choosing $K / N$ Presets**:
+  - Everyday multi-drive / USB backups: `3 / 5` (survives 2 lost shards, ~1.67× size) or `4 / 7` (survives 3 lost shards, ~1.75× size).
+  - Physical separation of data and keys: Use Sharded Key Files (e.g., `4 / 7` data shards + `2 / 3` key shards) stored across separate locations.
+  - Very large files (> 4 GB): Prefer higher-$K$ presets such as `10 / 16` or `20 / 64` to keep each individual shard under FAT32's 4 GiB single-file limit and reduce peak restore RAM.
+- **Restore Prerequisite**: The selected output folder must already exist before restoring files or keys (SSStorage will not auto-create missing output directories). Corrupted shards are skipped automatically as long as at least $K$ intact shards remain.
 - **Backward Compatibility**: `v0.2.1` keeps binary format version `kFormatVersion = 1` and is fully compatible with `*.sss` and `*.ssskey` files created in `v0.1.0` and `v0.2.0`.
 
 ---
