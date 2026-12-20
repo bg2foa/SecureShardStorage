@@ -137,6 +137,10 @@ bool has_ssskey_shard_extension(const std::wstring& filename) {
 
 } // namespace
 
+bool is_key_shard_filename(const std::wstring& filename) {
+    return has_ssskey_shard_extension(filename);
+}
+
 // ============================================================
 // Data Shard Serialization
 // ============================================================

@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstring>
+#include <cwctype>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -34,6 +36,48 @@ namespace {
 constexpr UINT WM_APP_PROGRESS            = WM_APP + 10;
 constexpr UINT WM_APP_DONE                = WM_APP + 11;
 constexpr UINT WM_APP_CONFIRM_LARGE_SHARD = WM_APP + 12;
+constexpr UINT WM_APP_KN_SYNC             = WM_APP + 13;
+
+constexpr uint8_t kMaxKeyShards = 64;
+
+enum class EditFilterMode : LONG_PTR {
+    DigitsOnly = 1,
+    PasswordChars = 2,
+};
+
+bool is_allowed_digit(wchar_t ch) {
+    return ch >= L'0' && ch <= L'9';
+}
+
+bool is_allowed_password_char(wchar_t ch) {
+    if ((ch >= L'a' && ch <= L'z') || (ch >= L'A' && ch <= L'Z') || (ch >= L'0' && ch <= L'9')) {
+        return true;
+    }
+    switch (ch) {
+        case L'!': case L'@': case L'#': case L'$': case L'%':
+        case L'^': case L'&': case L'*': case L'(': case L')':
+        case L'-': case L'_': case L'=': case L'+': case L'[':
+        case L']': case L'{': case L'}': case L'\\': case L'|':
+        case L';': case L':': case L'\'': case L'"': case L',':
+        case L'.': case L'<': case L'>': case L'/': case L'?':
+        case L'~': case L'`':
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool is_allowed_edit_char(EditFilterMode mode, wchar_t ch) {
+    return mode == EditFilterMode::DigitsOnly ? is_allowed_digit(ch) : is_allowed_password_char(ch);
+}
+
+bool is_valid_paste_buffer(EditFilterMode mode, const wchar_t* text, size_t len) {
+    if (!text || len == 0) return true;
+    for (size_t i = 0; i < len; ++i) {
+        if (!is_allowed_edit_char(mode, text[i])) return false;
+    }
+    return true;
+}
 
 struct LargeShardConfirmReq {
     uint64_t single_shard_bytes = 0;
@@ -94,6 +138,7 @@ enum ControlId : int {
     IDC_RST_OUTDIR_BR       = 3013,
     IDC_RST_BTN_RESTORE     = 3014,
     IDC_RST_BTN_VERIFY      = 3015,
+    IDC_RST_KEY_INFO_TEXT   = 3016,
 
     // Tab 3: Key Restore
     IDC_KRST_SEED_PATH      = 4001,
@@ -105,6 +150,7 @@ enum ControlId : int {
     IDC_KRST_OUT_PATH       = 4007,
     IDC_KRST_OUT_BR         = 4008,
     IDC_KRST_BTN_RUN        = 4009,
+    IDC_KRST_BTN_VERIFY     = 4010,
 };
 
 struct PresetKn {
@@ -136,11 +182,89 @@ constexpr KdfPreset kKdfPresets[] = {
 
 struct WorkerResult {
     bool ok = false;
+    bool is_restore = false;
     bool is_key_restore = false;
     bool is_verify_only = false;
     std::wstring message;
     std::wstring open_folder_path;
+    std::wstring auto_restored_key_path;
 };
+
+bool has_trailing_punct(const std::wstring& s) {
+    if (s.empty()) return false;
+    wchar_t c = s.back();
+    return c == L'。' || c == L'！' || c == L'？' || c == L'；' || c == L'.' || c == L'!' || c == L'?';
+}
+
+std::wstring ensure_error_punct(std::wstring msg) {
+    if (msg.empty()) return L"操作失败，请检查输入与设置。";
+    if (!has_trailing_punct(msg)) msg.push_back(L'。');
+    return msg;
+}
+
+std::wstring format_core_error_zh(const Status& st, const std::wstring& fallback = L"操作失败，请检查文件与设置。") {
+    if (st.ok()) return L"";
+    const std::string& m = st.message;
+    if (m.find("Output directory does not exist") != std::string::npos) {
+        return L"选择的输出目录不存在。";
+    }
+    if (m.find("does not match this archive") != std::string::npos) {
+        return L"所选密钥文件 (.ssskey) 与当前分片组不匹配，请重新选择。";
+    }
+    if (m.find("Insufficient valid key shards") != std::string::npos) {
+        return L"有效密钥分片数量不足，无法满足密钥恢复阈值。";
+    }
+    if (m.find("Key shards (.ssskey.*) or reconstructed .ssskey file required") != std::string::npos) {
+        return L"请选择重建后的 .ssskey 文件，或提供足够的 .ssskey.* 密钥分片。";
+    }
+    if (m.find("Insufficient valid shards") != std::string::npos) {
+        return L"有效分片数量不足，无法满足最小恢复数要求。";
+    }
+    if (m.find("No valid SSStorage (.sss) shard files found") != std::string::npos) {
+        return fallback.empty() ? L"未在所选目录中检索到分片文件。" : fallback;
+    }
+    if (m.find("No valid .ssskey.* key shard files found") != std::string::npos) {
+        return fallback.empty() ? L"未在所选目录中检索到密钥分片文件。" : fallback;
+    }
+    if (m.find("does not exist") != std::string::npos) {
+        return L"所选文件或目录不存在。";
+    }
+    if (m.find("Unsupported .sss format version") != std::string::npos) {
+        return L"不支持的分片文件版本，请使用兼容版本打开。";
+    }
+    if (m.find("Blocked unsafe path") != std::string::npos) {
+        return L"检测到归档中包含非法路径条目，已中止解压。";
+    }
+    if (m.find("Inner payload SHA-256") != std::string::npos) {
+        return L"归档载荷 SHA-256 完整性校验失败，分片可能已损坏。";
+    }
+    if (m.find("Authentication tag mismatch") != std::string::npos) {
+        return L"密码或密钥错误，或分片数据已损坏，解密验证失败。";
+    }
+    if (m.find("Password is required") != std::string::npos || m.find("Password cannot be empty") != std::string::npos) {
+        return L"该分片组采用密码加密，请输入解压密码。";
+    }
+    switch (st.code) {
+        case StatusCode::InvalidArgument:    return L"输入参数无效，请检查所填内容。";
+        case StatusCode::FileNotFound:       return L"未找到所需文件或目录。";
+        case StatusCode::IoError:            return L"文件读写失败，请检查路径权限或磁盘空间。";
+        case StatusCode::InsufficientShards: return L"有效分片数量不足，无法完成重建。";
+        case StatusCode::CorruptedShard:     return L"检测到分片文件损坏或校验和不匹配。";
+        case StatusCode::MismatchedShards:   return L"所选分片不属于同一归档或密钥组。";
+        case StatusCode::WrongPasswordOrKey: return L"密码或密钥无效，或与当前分片组不匹配。";
+        case StatusCode::AuthTagMismatch:    return L"密码或密钥错误，或分片数据已损坏，解密验证失败。";
+        case StatusCode::DecompressError:    return L"归档数据解压失败，数据可能已损坏。";
+        case StatusCode::AontError:          return L"AONT 完整性校验失败，分片可能混入了不一致的数据。";
+        case StatusCode::RsError:            return L"Reed-Solomon 纠错重建失败，请检查分片完整性与一致性。";
+        case StatusCode::Cancelled:          return L"操作已取消。";
+        case StatusCode::SecurityViolation:  return L"检测到不安全的归档路径，已阻止操作。";
+        case StatusCode::CryptoError:        return L"加解密运算失败，请检查输入参数。";
+        case StatusCode::FormatError:        return L"文件格式无效或已损坏，无法解析。";
+        case StatusCode::AlreadyExists:      return L"目标文件已存在。";
+        case StatusCode::InternalError:      return fallback.empty() ? L"内部处理错误，请重试。" : fallback;
+        default:                             return fallback.empty() ? L"操作失败，请检查文件与设置。" : fallback;
+    }
+}
 
 struct ProgressMsg {
     std::wstring stage;
@@ -276,12 +400,16 @@ private:
     HWND h_rst_seed_ = nullptr;
     HWND h_rst_group_list_ = nullptr;
     HWND h_rst_info_ = nullptr;
+    HWND h_rst_lbl_outdir_ = nullptr;
     HWND h_rst_pass_ = nullptr;
     HWND h_rst_keyfile_ = nullptr;
     HWND h_rst_keyshards_ = nullptr;
     HWND h_rst_outdir_ = nullptr;
+    HWND h_rst_btn_outdir_ = nullptr;
+    HWND h_rst_key_info_ = nullptr;
     HWND h_rst_btn_run_ = nullptr;
     std::vector<DiscoveredArchiveGroup> rst_groups_;
+    std::wstring rst_auto_restored_key_;
 
     // Tab 3: Key Restore controls
     HWND h_krst_seed_ = nullptr;
@@ -299,6 +427,17 @@ private:
     std::set<HWND> split_page_hwnds_;
     std::set<HWND> restore_page_hwnds_;
     std::set<HWND> keyrestore_page_hwnds_;
+    int last_valid_k_ = 3;
+    int last_valid_n_ = 5;
+    int last_valid_kk_ = 3;
+    int last_valid_nk_ = 5;
+    int pending_kn_changed_id_ = 0;
+    int pending_key_kn_changed_id_ = 0;
+    bool pending_kn_from_dropdown_ = false;
+    bool kn_sync_posted_ = false;
+    bool kn_sync_suppress_ = false;
+    bool kn_checking_ = false;
+    bool status_is_kn_validation_err_ = false;
 
     int S(int px) const { return ScaleDpi(px, dpi_); }
 
@@ -493,52 +632,54 @@ private:
         track_split(make_flat_btn(L"清空", 494, 130, 42, 24, IDC_SPLIT_CLEAR));
 
         h_split_list_ = make_ctrl(0, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
-                                  L, 160, R - L, 156, IDC_SPLIT_LIST);
+                                  L, 160, R - L, 182, IDC_SPLIT_LIST);
         track_split(h_split_list_);
 
-        // Output dir
-        HWND lbl_out = make_label(L"输出目录", L, 332, 60, 24);
+        // Output dir (positioned closer to the file listbox above than Section 2 title below)
+        HWND lbl_out = make_label(L"输出目录", L, 352, 60, 24);
         track_split(lbl_out);
         h_split_outdir_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
-                                    90, 332, 364, 24, IDC_SPLIT_OUTDIR);
+                                    90, 352, 364, 24, IDC_SPLIT_OUTDIR);
         track_split(h_split_outdir_);
         strip_edit_border_vcenter(h_split_outdir_);
-        HWND btn_out = make_flat_btn(L"浏览...", 462, 332, 74, 24, IDC_SPLIT_OUTDIR_BROWSE);
+        HWND btn_out = make_flat_btn(L"浏览...", 462, 352, 74, 24, IDC_SPLIT_OUTDIR_BROWSE);
         track_split(btn_out);
         int left_inp_x = place_labeled_input(lbl_out, h_split_outdir_, L, 454 - (L + measure_label_width(L"输出目录") + GAP_LEFT), GAP_LEFT);
         center_label_to(lbl_out, h_split_outdir_);
-        align_control_y(btn_out, 332, 24);
+        align_control_y(btn_out, 352, 24);
 
         // Sharding parameters (dropdowns & input boxes ONLY - zero sliders!)
-        track_split(make_label(L"2. 分片方案与压缩设置 (2 ~ 255 片)", L, 372, R - L, 22));
+        track_split(make_label(L"2. 分片方案与压缩设置 (2 ~ 255 片)", L, 398, R - L, 22));
 
         const wchar_t* preset_labels[kPresetCount + 1]{};
         for (int i = 0; i < kPresetCount; ++i) preset_labels[i] = kPresets[i].label;
         preset_labels[kPresetCount] = L"自定义";
 
-        HWND lbl_preset = make_label(L"预设方案", L, 404, 60, 24);
+        HWND lbl_preset = make_label(L"预设方案", L, 430, 60, 24);
         track_split(lbl_preset);
-        h_split_preset_ = make_combo(preset_labels, kPresetCount + 1, 0, left_inp_x, 404, R - left_inp_x, 260, IDC_SPLIT_PRESET);
+        h_split_preset_ = make_combo(preset_labels, kPresetCount + 1, 0, left_inp_x, 430, R - left_inp_x, 260, IDC_SPLIT_PRESET);
         track_split(h_split_preset_);
 
-        HWND lbl_k = make_label(L"最小恢复数", L, 438, 80, 24);
+        HWND lbl_k = make_label(L"最小恢复数", 168, 464, 80, 24);
         track_split(lbl_k);
         h_split_k_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP,
-                               103, 438, 108, 240, IDC_SPLIT_EDIT_K);
+                               248, 464, 96, 240, IDC_SPLIT_EDIT_K);
         for (const wchar_t* s : {L"2", L"3", L"4", L"5", L"10", L"20"}) {
             SendMessageW(h_split_k_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
         }
         set_edit_text(h_split_k_, L"3");
+        attach_combo_edit_filter(h_split_k_, EditFilterMode::DigitsOnly);
         track_split(h_split_k_);
 
-        HWND lbl_n = make_label(L"总分片数", 368, 438, 64, 24);
+        HWND lbl_n = make_label(L"文件分片数", 367, 464, 80, 24);
         track_split(lbl_n);
         h_split_n_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_VSCROLL | WS_TABSTOP,
-                               428, 438, 108, 240, IDC_SPLIT_EDIT_N);
+                               440, 464, 96, 240, IDC_SPLIT_EDIT_N);
         for (const wchar_t* s : {L"3", L"5", L"7", L"9", L"16", L"64"}) {
             SendMessageW(h_split_n_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
         }
         set_edit_text(h_split_n_, L"5");
+        attach_combo_edit_filter(h_split_n_, EditFilterMode::DigitsOnly);
         track_split(h_split_n_);
 
         // Compression row (same left X as preset above & encrypt below, stretched to R)
@@ -548,17 +689,24 @@ private:
             L"高压缩率 (LZMS)",
             L"不压缩 (仅 TAR 打包)",
         };
-        HWND lbl_comp = make_label(L"压缩方式", L, 474, 60, 24);
+        HWND lbl_comp = make_label(L"压缩方式", L, 500, 60, 24);
         track_split(lbl_comp);
-        h_split_compress_ = make_combo(comp_labels, 4, 0, left_inp_x, 474, R - left_inp_x, 180, IDC_SPLIT_COMPRESS);
+        h_split_compress_ = make_combo(comp_labels, 4, 0, left_inp_x, 500, R - left_inp_x, 180, IDC_SPLIT_COMPRESS);
         track_split(h_split_compress_);
 
-        // Align Section 2 labels & inputs cleanly
-        const int kn_w = 108;
-        const int n_tw = measure_label_width(L"总分片数");
+        // Align Section 2 labels & inputs cleanly:
+        // Right-align 文件分片数 [combo], then place 最小恢复数 [combo] directly to its left
+        const int kn_w = 96;
+        const int kn_pair_gap = 18;
+        const int n_tw = measure_label_width(L"文件分片数");
         const int n_lbl_x = R - kn_w - GAP_RIGHT - n_tw;
-        place_labeled_input(lbl_n, h_split_n_, n_lbl_x, kn_w, GAP_RIGHT);
-        place_labeled_input(lbl_k, h_split_k_, L, kn_w, GAP_LEFT);
+        const int n_inp_x = place_labeled_input(lbl_n, h_split_n_, n_lbl_x, kn_w, GAP_RIGHT);
+
+        const int k_tw = measure_label_width(L"最小恢复数");
+        const int k_inp_x = n_lbl_x - kn_pair_gap - kn_w;
+        const int k_lbl_x = k_inp_x - GAP_LEFT - k_tw;
+        place_labeled_input(lbl_k, h_split_k_, k_lbl_x, kn_w, GAP_LEFT);
+        (void)n_inp_x;
         place_labeled_input(lbl_preset, h_split_preset_, L, R - left_inp_x, GAP_LEFT);
         place_labeled_input(lbl_comp, h_split_compress_, L, R - left_inp_x, GAP_LEFT);
         center_label_to(lbl_preset, h_split_preset_);
@@ -567,17 +715,17 @@ private:
         center_label_to(lbl_comp, h_split_compress_);
 
         // Encryption section
-        track_split(make_label(L"3. 可选加密与密钥方式", L, 544, R - L, 22));
+        track_split(make_label(L"3. 加密与密钥形式（可选）", L, 570, R - L, 22));
 
         const wchar_t* enc_labels[] = {
             L"不加密 (仅 AONT 变换 + Reed-Solomon 分片)",
             L"传统密码加密 (Argon2id + AES-256-GCM)",
             L"单一密钥文件 (*.ssskey)",
-            L"分片密钥文件 (*.ssskey.001 ... 独立阈值/总数)",
+            L"分片密钥文件 (*.ssskey.001 ... 2 ~ 64 片)",
         };
-        HWND lbl_enc = make_label(L"加密方式", L, 576, 60, 24);
+        HWND lbl_enc = make_label(L"加密方式", L, 602, 60, 24);
         track_split(lbl_enc);
-        h_split_encmode_ = make_combo(enc_labels, 4, 0, left_inp_x, 576, R - left_inp_x, 180, IDC_SPLIT_ENCMODE);
+        h_split_encmode_ = make_combo(enc_labels, 4, 0, left_inp_x, 602, R - left_inp_x, 180, IDC_SPLIT_ENCMODE);
         track_split(h_split_encmode_);
         place_labeled_input(lbl_enc, h_split_encmode_, L, R - left_inp_x, GAP_LEFT);
         center_label_to(lbl_enc, h_split_encmode_);
@@ -589,6 +737,7 @@ private:
                                    left_inp_x, 636, 176, 24, IDC_SPLIT_PASS1);
         track_split(h_split_pass1_);
         strip_edit_border_vcenter(h_split_pass1_);
+        attach_edit_filter(h_split_pass1_, EditFilterMode::PasswordChars);
 
         HWND lbl_p2 = make_label(L"确认密码", 306, 636, 60, 24, -102);
         track_split(lbl_p2);
@@ -596,6 +745,7 @@ private:
                                    366, 636, 170, 24, IDC_SPLIT_PASS2);
         track_split(h_split_pass2_);
         strip_edit_border_vcenter(h_split_pass2_);
+        attach_edit_filter(h_split_pass2_, EditFilterMode::PasswordChars);
 
         const wchar_t* kdf_labels[3]{kKdfPresets[0].label, kKdfPresets[1].label, kKdfPresets[2].label};
         HWND lbl_kdf = make_label(L"密码强度", L, 670, 60, 24, -103);
@@ -627,45 +777,52 @@ private:
         center_label_to(lbl_kf, h_split_keyfile_);
         align_control_y(btn_kf, 636, 24);
 
-        // Key sharded mode
+        // Key sharded mode (browse button width aligned identically with output dir browse button)
+        const int out_btn_w = 74;
+        const int kd_edit_w = 454 - left_inp_x;
         HWND lbl_kd = make_label(L"密钥目录", L, 636, 60, 24, -105);
         track_split(lbl_kd);
         h_split_keydir_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
-                                    left_inp_x, 636, 351, 24, IDC_SPLIT_KEYSHARDS_DIR);
+                                    left_inp_x, 636, kd_edit_w, 24, IDC_SPLIT_KEYSHARDS_DIR);
         track_split(h_split_keydir_);
         strip_edit_border_vcenter(h_split_keydir_);
-        HWND btn_kd = make_flat_btn(L"浏览...", 444, 636, 92, 24, IDC_SPLIT_KEYSHARDS_BR);
+        HWND btn_kd = make_flat_btn(L"浏览...", 462, 636, out_btn_w, 24, IDC_SPLIT_KEYSHARDS_BR);
         track_split(btn_kd);
-        place_labeled_input(lbl_kd, h_split_keydir_, L, 351, GAP_LEFT);
+        place_labeled_input(lbl_kd, h_split_keydir_, L, kd_edit_w, GAP_LEFT);
         center_label_to(lbl_kd, h_split_keydir_);
         align_control_y(btn_kd, 636, 24);
 
-        HWND lbl_kk = make_label(L"密钥恢复数", L, 670, 80, 24, -106);
+        HWND lbl_kk = make_label(L"密钥恢复数", 168, 670, 80, 24, -106);
         track_split(lbl_kk);
         h_split_kk_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP,
-                                103, 670, 104, 220, IDC_SPLIT_EDIT_KK);
-        for (const wchar_t* s : {L"2", L"3", L"4", L"5"}) SendMessageW(h_split_kk_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
+                                248, 670, kn_w, 220, IDC_SPLIT_EDIT_KK);
+        for (const wchar_t* s : {L"2", L"3", L"4", L"5", L"10", L"20"}) SendMessageW(h_split_kk_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
         set_edit_text(h_split_kk_, L"3");
+        attach_combo_edit_filter(h_split_kk_, EditFilterMode::DigitsOnly);
         track_split(h_split_kk_);
 
-        HWND lbl_nk = make_label(L"密钥分片数", 359, 670, 80, 24, -107);
+        HWND lbl_nk = make_label(L"密钥分片数", 367, 670, 80, 24, -107);
         track_split(lbl_nk);
         h_split_nk_ = make_ctrl(0, L"COMBOBOX", L"", CBS_DROPDOWN | WS_TABSTOP,
-                                432, 670, 104, 220, IDC_SPLIT_EDIT_NK);
-        for (const wchar_t* s : {L"3", L"5", L"7", L"9"}) SendMessageW(h_split_nk_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
+                                440, 670, kn_w, 220, IDC_SPLIT_EDIT_NK);
+        for (const wchar_t* s : {L"2", L"3", L"5", L"7", L"9", L"16", L"32", L"64"}) SendMessageW(h_split_nk_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
         set_edit_text(h_split_nk_, L"5");
+        attach_combo_edit_filter(h_split_nk_, EditFilterMode::DigitsOnly);
         track_split(h_split_nk_);
 
         h_split_chk_also_ = make_ctrl(0, L"BUTTON", L"同时保留一份完整 .ssskey 备份",
                                       BS_AUTOCHECKBOX | WS_TABSTOP, L, 702, 320, 24, IDC_SPLIT_CHK_ALSO_KEY, false);
         track_split(h_split_chk_also_);
 
-        int kk_x = place_labeled_input(lbl_kk, h_split_kk_, L, 104, GAP_LEFT);
-        int nk_tw = measure_label_width(L"密钥分片数");
-        int nk_lbl_x = R - 104 - GAP_RIGHT - nk_tw;
-        if (nk_lbl_x < kk_x + 104 + 28) nk_lbl_x = kk_x + 104 + 28;
-        place_labeled_input(lbl_nk, h_split_nk_, nk_lbl_x, R - nk_lbl_x - GAP_RIGHT - nk_tw, GAP_RIGHT);
-        align_control_y(h_split_chk_also_, 702, 24);
+        const int nk_tw = measure_label_width(L"密钥分片数");
+        const int nk_lbl_x = R - kn_w - GAP_RIGHT - nk_tw;
+        const int nk_inp_x = place_labeled_input(lbl_nk, h_split_nk_, nk_lbl_x, kn_w, GAP_RIGHT);
+
+        const int kk_tw = measure_label_width(L"密钥恢复数");
+        const int kk_inp_x = nk_lbl_x - kn_pair_gap - kn_w;
+        const int kk_lbl_x = kk_inp_x - GAP_LEFT - kk_tw;
+        place_labeled_input(lbl_kk, h_split_kk_, kk_lbl_x, kn_w, GAP_LEFT);
+        (void)nk_inp_x;
 
         center_label_to(lbl_kk, h_split_kk_);
         center_label_to(lbl_nk, h_split_nk_);
@@ -680,7 +837,7 @@ private:
         const int R = 536;
         const int GAP_LEFT = 14;
 
-        track_restore(make_label(L"1. 选择目录或分片文件 (自动检索同目录下全部 *.sss 分片)", L, 104, R - L, 22));
+        track_restore(make_label(L"1. 选择目录或分片文件 (自动检索同目录下 *.sss 分片)", L, 104, R - L, 22));
         h_rst_seed_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
                                 L, 136, 360, 25, IDC_RST_SEED_PATH);
         track_restore(h_rst_seed_);
@@ -691,57 +848,62 @@ private:
         track_restore(make_flat_btn(L"校验本目录完整性", L, 170, 136, 25, IDC_RST_BTN_VERIFY));
         track_restore(make_flat_btn(L"清空", 168, 170, 60, 25, IDC_RST_CLEAR));
 
-        track_restore(make_label(L"2. 检索到的分片归档列表 (按 Archive UUID 自动归组)", L, 210, R - L, 22));
+        track_restore(make_label(L"2. 检索到的分片组 (按 Archive UUID 自动归组)", L, 204, R - L, 22));
         h_rst_group_list_ = make_ctrl(0, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
-                                      L, 240, R - L, 120, IDC_RST_GROUP_LIST);
+                                      L, 230, R - L, 204, IDC_RST_GROUP_LIST);
         track_restore(h_rst_group_list_);
 
         h_rst_info_ = make_ctrl(0, L"STATIC", L"尚未扫描到分片文件。", SS_LEFT,
-                                L, 368, R - L, 44, IDC_RST_INFO_TEXT, false);
+                                L, 442, R - L, 38, IDC_RST_INFO_TEXT, false);
         track_restore(h_rst_info_);
 
-        track_restore(make_label(L"3. 解密凭据与输出设置", L, 424, R - L, 22));
-        HWND lbl_rp = make_label(L"解压密码", L, 456, 60, 25, -201);
+        track_restore(make_label(L"3. 重建文件设置", L, 486, R - L, 22));
+        HWND lbl_rp = make_label(L"解压密码", L, 514, 60, 24, -201);
         track_restore(lbl_rp);
         h_rst_pass_ = make_ctrl(0, L"EDIT", L"", ES_PASSWORD | ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
-                                90, 456, R - 90, 25, IDC_RST_PASS);
+                                90, 514, R - 90, 24, IDC_RST_PASS);
         track_restore(h_rst_pass_);
         strip_edit_border_vcenter(h_rst_pass_);
+        attach_edit_filter(h_rst_pass_, EditFilterMode::PasswordChars);
         int rx = place_labeled_input(lbl_rp, h_rst_pass_, L, R - 90, GAP_LEFT);
         center_label_to(lbl_rp, h_rst_pass_);
 
-        HWND lbl_rkf = make_label(L"密钥文件", L, 492, 60, 25, -202);
+        HWND lbl_rkf = make_label(L"密钥文件", L, 514, 60, 24, -202);
         track_restore(lbl_rkf);
         h_rst_keyfile_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
-                                   rx, 492, 342, 25, IDC_RST_KEYFILE);
+                                   rx, 514, 342, 24, IDC_RST_KEYFILE);
         track_restore(h_rst_keyfile_);
         strip_edit_border_vcenter(h_rst_keyfile_);
-        HWND btn_rkf = make_flat_btn(L"选 .ssskey", 440, 492, 96, 25, IDC_RST_KEYFILE_BR);
+        HWND btn_rkf = make_flat_btn(L"选 .ssskey", 440, 514, 96, 24, IDC_RST_KEYFILE_BR);
         track_restore(btn_rkf);
         place_labeled_input(lbl_rkf, h_rst_keyfile_, L, 342, GAP_LEFT);
         center_label_to(lbl_rkf, h_rst_keyfile_);
 
-        HWND lbl_rks = make_label(L"密钥分片", L, 528, 60, 25, -203);
+        HWND lbl_rks = make_label(L"密钥分片", L, 542, 60, 24, -203);
         track_restore(lbl_rks);
         h_rst_keyshards_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
-                                     rx, 528, 342, 25, IDC_RST_KEYSHARDS);
+                                     rx, 542, 342, 24, IDC_RST_KEYSHARDS);
         track_restore(h_rst_keyshards_);
         strip_edit_border_vcenter(h_rst_keyshards_);
-        HWND btn_rks = make_flat_btn(L"选 .ssskey.*", 440, 528, 96, 25, IDC_RST_KEYSHARDS_BR);
+        HWND btn_rks = make_flat_btn(L"选 .ssskey.*", 440, 542, 96, 24, IDC_RST_KEYSHARDS_BR);
         track_restore(btn_rks);
         place_labeled_input(lbl_rks, h_rst_keyshards_, L, 342, GAP_LEFT);
         center_label_to(lbl_rks, h_rst_keyshards_);
 
-        HWND lbl_ro = make_label(L"输出到", L, 564, 60, 25);
-        track_restore(lbl_ro);
+        h_rst_lbl_outdir_ = make_label(L"输出目录", L, 514, 60, 24);
+        track_restore(h_rst_lbl_outdir_);
         h_rst_outdir_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
-                                  rx, 564, 364, 25, IDC_RST_OUTDIR);
+                                  rx, 514, 454 - rx, 24, IDC_RST_OUTDIR);
         track_restore(h_rst_outdir_);
         strip_edit_border_vcenter(h_rst_outdir_);
-        HWND btn_ro = make_flat_btn(L"浏览...", 462, 564, 74, 25, IDC_RST_OUTDIR_BR);
-        track_restore(btn_ro);
-        place_labeled_input(lbl_ro, h_rst_outdir_, L, 364, std::max(GAP_LEFT, rx - L - measure_label_width(L"输出到")));
-        center_label_to(lbl_ro, h_rst_outdir_);
+        h_rst_btn_outdir_ = make_flat_btn(L"浏览...", 462, 514, 74, 24, IDC_RST_OUTDIR_BR);
+        track_restore(h_rst_btn_outdir_);
+        place_labeled_input(h_rst_lbl_outdir_, h_rst_outdir_, L, 454 - rx, GAP_LEFT);
+        center_label_to(h_rst_lbl_outdir_, h_rst_outdir_);
+
+        // Auto-restored key banner (shown only after one-step restore via key shards; excluded from restore_page_hwnds_)
+        h_rst_key_info_ = make_ctrl(0, L"STATIC", L"", SS_LEFT | SS_CENTERIMAGE | SS_PATHELLIPSIS,
+                                    L, 546, R - L, 28, IDC_RST_KEY_INFO_TEXT, false);
 
         h_rst_btn_run_ = make_flat_btn(L"立即重建文件", 376, 732, 160, 32, IDC_RST_BTN_RESTORE, FlatBtnStyle::Primary);
         track_restore(h_rst_btn_run_);
@@ -751,8 +913,9 @@ private:
         const int L = 24;
         const int R = 536;
         const int GAP_LEFT = 14;
+        const int out_x = L + measure_label_width(L"输出目录") + GAP_LEFT;
 
-        track_keyrestore(make_label(L"1. 选择目录或密钥分片文件 (自动检索同目录下 *.ssskey.*)", L, 104, R - L, 22));
+        track_keyrestore(make_label(L"1. 选择目录或密钥分片文件 (自动检索同目录下 *.ssskey.* 分片)", L, 104, R - L, 22));
         h_krst_seed_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
                                  L, 136, 360, 25, IDC_KRST_SEED_PATH);
         track_keyrestore(h_krst_seed_);
@@ -760,31 +923,29 @@ private:
         track_keyrestore(make_flat_btn(L"扫描目录", 392, 136, 68, 25, IDC_KRST_SCAN_DIR));
         track_keyrestore(make_flat_btn(L"添加分片...", 468, 136, 68, 25, IDC_KRST_ADD_KEYS));
 
-        track_keyrestore(make_flat_btn(L"清空", L, 170, 64, 25, IDC_KRST_CLEAR));
+        track_keyrestore(make_flat_btn(L"校验本目录完整性", L, 170, 136, 25, IDC_KRST_BTN_VERIFY));
+        track_keyrestore(make_flat_btn(L"清空", 168, 170, 60, 25, IDC_KRST_CLEAR));
 
-        track_keyrestore(make_label(L"2. 发现的密钥分片组 (按 Key Set UUID 自动归组)", L, 210, R - L, 22));
+        track_keyrestore(make_label(L"2. 检索到的密钥分片组 (按 Key Set UUID 自动归组)", L, 204, R - L, 22));
         h_krst_group_list_ = make_ctrl(0, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
-                                       L, 240, R - L, 152, IDC_KRST_GROUP_LIST);
+                                       L, 230, R - L, 204, IDC_KRST_GROUP_LIST);
         track_keyrestore(h_krst_group_list_);
 
         h_krst_info_ = make_ctrl(0, L"STATIC", L"尚未扫描到密钥分片 (.ssskey.001 ...)。", SS_LEFT,
-                                 L, 400, R - L, 44, IDC_KRST_INFO_TEXT, false);
+                                 L, 442, R - L, 38, IDC_KRST_INFO_TEXT, false);
         track_keyrestore(h_krst_info_);
 
-        track_keyrestore(make_label(L"3. 独立重建输出 (.ssskey)", L, 464, R - L, 22));
-        HWND lbl_ko = make_label(L"保存为", L, 496, 60, 25);
+        track_keyrestore(make_label(L"3. 重建密钥设置 (.ssskey)", L, 486, R - L, 22));
+        HWND lbl_ko = make_label(L"输出目录", L, 514, 60, 24);
         track_keyrestore(lbl_ko);
         h_krst_out_ = make_ctrl(0, L"EDIT", L"", ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP,
-                                90, 496, 342, 25, IDC_KRST_OUT_PATH);
+                                out_x, 514, 454 - out_x, 24, IDC_KRST_OUT_PATH);
         track_keyrestore(h_krst_out_);
         strip_edit_border_vcenter(h_krst_out_);
-        HWND btn_ko = make_flat_btn(L"选择路径...", 440, 496, 96, 25, IDC_KRST_OUT_BR);
+        HWND btn_ko = make_flat_btn(L"浏览...", 462, 514, 74, 24, IDC_KRST_OUT_BR);
         track_keyrestore(btn_ko);
-        place_labeled_input(lbl_ko, h_krst_out_, L, 342, GAP_LEFT);
+        place_labeled_input(lbl_ko, h_krst_out_, L, 454 - out_x, GAP_LEFT);
         center_label_to(lbl_ko, h_krst_out_);
-
-        track_keyrestore(make_label(L"提示：收集不少于最小密钥阈值个密钥分片即可独立重建 .ssskey。",
-                                     L, 534, R - L, 24));
 
         h_krst_btn_run_ = make_flat_btn(L"独立重建密钥 (.ssskey)", 312, 732, 224, 32, IDC_KRST_BTN_RUN, FlatBtnStyle::Primary);
         track_keyrestore(h_krst_btn_run_);
@@ -800,6 +961,7 @@ private:
         show_set(keyrestore_page_hwnds_, tab == InitialTab::KeyRestore);
         if (tab == InitialTab::Split) update_split_dynamic_ui();
         if (tab == InitialTab::Restore) update_restore_credential_visibility();
+        else if (h_rst_key_info_) ShowWindow(h_rst_key_info_, SW_HIDE);
         InvalidateRect(hwnd_, nullptr, TRUE);
     }
 
@@ -851,6 +1013,131 @@ private:
         show_id(-201, is_pass); show_id(IDC_RST_PASS, is_pass);
         show_id(-202, is_single || is_sharded); show_id(IDC_RST_KEYFILE, is_single || is_sharded); show_id(IDC_RST_KEYFILE_BR, is_single || is_sharded);
         show_id(-203, is_sharded); show_id(IDC_RST_KEYSHARDS, is_sharded); show_id(IDC_RST_KEYSHARDS_BR, is_sharded);
+
+        // Keep output directory tightly aligned under active credential rows (matches KeyRestore when none visible)
+        const int out_y = is_sharded ? 570 : ((is_pass || is_single) ? 542 : 514);
+        align_control_y(h_rst_lbl_outdir_, out_y);
+        align_control_y(h_rst_outdir_, out_y);
+        align_control_y(h_rst_btn_outdir_, out_y);
+
+        if (h_rst_key_info_) {
+            if (!rst_auto_restored_key_.empty()) {
+                SetWindowTextW(h_rst_key_info_, (L"已自动重建密钥文件至：" + rst_auto_restored_key_).c_str());
+                align_control_y(h_rst_key_info_, out_y + 32, 28);
+                ShowWindow(h_rst_key_info_, active_tab_ == InitialTab::Restore ? SW_SHOW : SW_HIDE);
+            } else {
+                ShowWindow(h_rst_key_info_, SW_HIDE);
+            }
+        }
+        InvalidateRect(hwnd_, nullptr, FALSE);
+    }
+
+    void notify_filter_blocked(EditFilterMode mode) {
+        if (mode == EditFilterMode::DigitsOnly) {
+            set_status(L"分片数量仅允许输入数字。", true, true);
+        } else {
+            set_status(L"密码仅允许英文字母、数字及常用特殊符号。", true, false);
+        }
+    }
+
+    void attach_edit_filter(HWND edit, EditFilterMode mode) {
+        if (!edit) return;
+        SetWindowSubclass(edit, &MainWindow::EditFilterSubclassProc,
+                          static_cast<UINT_PTR>(mode), reinterpret_cast<DWORD_PTR>(this));
+    }
+
+    void attach_combo_edit_filter(HWND combo, EditFilterMode mode) {
+        if (!combo) return;
+        if (HWND hEdit = FindWindowExW(combo, nullptr, L"Edit", nullptr)) {
+            attach_edit_filter(hEdit, mode);
+        }
+    }
+
+    static LRESULT CALLBACK EditFilterSubclassProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp,
+                                                   UINT_PTR uIdSubclass, DWORD_PTR dwRefData) {
+        auto* self = reinterpret_cast<MainWindow*>(dwRefData);
+        const auto mode = static_cast<EditFilterMode>(uIdSubclass);
+        if (!self) return DefSubclassProc(hwnd, msg, wp, lp);
+
+        switch (msg) {
+            case WM_CHAR: {
+                // Allow control chars (Backspace 0x08, Tab 0x09, Enter 0x0D, Esc 0x1B, Ctrl+A/C/V/X/Z, etc.)
+                if (wp < 0x20 || wp == 0x7F) {
+                    break;
+                }
+                if (!is_allowed_edit_char(mode, static_cast<wchar_t>(wp))) {
+                    self->notify_filter_blocked(mode);
+                    return 0;
+                }
+                break;
+            }
+            case WM_UNICHAR: {
+                if (wp == UNICODE_NOCHAR) {
+                    return FALSE;
+                }
+                if (wp < 0x20 || wp == 0x7F) {
+                    break;
+                }
+                if (wp > 0xFFFF || !is_allowed_edit_char(mode, static_cast<wchar_t>(wp))) {
+                    self->notify_filter_blocked(mode);
+                    return 0;
+                }
+                break;
+            }
+            case WM_IME_CHAR: {
+                self->notify_filter_blocked(mode);
+                return 0;
+            }
+            case WM_PASTE: {
+                bool valid = true;
+                if (OpenClipboard(hwnd)) {
+                    if (IsClipboardFormatAvailable(CF_UNICODETEXT)) {
+                        HANDLE hData = GetClipboardData(CF_UNICODETEXT);
+                        if (hData) {
+                            const wchar_t* p = static_cast<const wchar_t*>(GlobalLock(hData));
+                            if (p) {
+                                valid = is_valid_paste_buffer(mode, p, wcslen(p));
+                                GlobalUnlock(hData);
+                            }
+                        }
+                    } else if (IsClipboardFormatAvailable(CF_TEXT)) {
+                        HANDLE hData = GetClipboardData(CF_TEXT);
+                        if (hData) {
+                            const char* p = static_cast<const char*>(GlobalLock(hData));
+                            if (p) {
+                                size_t len = std::strlen(p);
+                                for (size_t i = 0; i < len; ++i) {
+                                    if (!is_allowed_edit_char(mode, static_cast<wchar_t>(static_cast<unsigned char>(p[i])))) {
+                                        valid = false;
+                                        break;
+                                    }
+                                }
+                                GlobalUnlock(hData);
+                            }
+                        }
+                    }
+                    CloseClipboard();
+                }
+                if (!valid) {
+                    self->notify_filter_blocked(mode);
+                    return 0;
+                }
+                break;
+            }
+            case WM_NCDESTROY:
+                RemoveWindowSubclass(hwnd, &MainWindow::EditFilterSubclassProc, uIdSubclass);
+                break;
+        }
+        return DefSubclassProc(hwnd, msg, wp, lp);
+    }
+
+    void restore_combo_text(HWND combo, const std::wstring& text) {
+        kn_sync_suppress_ = true;
+        set_edit_text(combo, text);
+        kn_sync_suppress_ = false;
+        if (HWND hEdit = FindWindowExW(combo, nullptr, L"Edit", nullptr)) {
+            SendMessageW(hEdit, EM_SETSEL, static_cast<WPARAM>(text.size()), static_cast<LPARAM>(text.size()));
+        }
     }
 
     static bool try_parse_exact_int(const std::wstring& s, int& out) {
@@ -886,6 +1173,199 @@ private:
         }
     }
 
+    void handle_kn_sync(int changed_id, bool from_dropdown) {
+        if (kn_sync_suppress_ || kn_checking_) return;
+        kn_checking_ = true;
+
+        int kv = 0, nv = 0;
+        bool ok_k = try_parse_exact_int(get_edit_text(h_split_k_), kv);
+        bool ok_n = try_parse_exact_int(get_edit_text(h_split_n_), nv);
+
+        bool reverted = false;
+        if (changed_id == IDC_SPLIT_EDIT_N && ok_n && nv > kMaxShards) {
+            int restore_n = std::clamp(last_valid_n_, static_cast<int>(kMinShards), static_cast<int>(kMaxShards));
+            if (ok_k && kv >= kMinShards && kv <= kMaxShards && restore_n < kv) restore_n = kv;
+            restore_combo_text(h_split_n_, std::to_wstring(restore_n));
+            set_status(L"文件分片数必须在 2 ~ 255 之间。", true, true);
+            nv = restore_n;
+            ok_n = true;
+            reverted = true;
+        } else if (ok_k && kv > 0 && ok_n && nv >= kMinShards) {
+            if (changed_id == IDC_SPLIT_EDIT_K && kv > nv) {
+                int restore_k = std::clamp(last_valid_k_, static_cast<int>(kMinShards), nv);
+                restore_combo_text(h_split_k_, std::to_wstring(restore_k));
+                set_status(L"最小恢复数必须小于等于文件分片数。", true, true);
+                kv = restore_k;
+                reverted = true;
+            } else if (changed_id == IDC_SPLIT_EDIT_N && from_dropdown && nv < kv) {
+                int restore_n = std::clamp(last_valid_n_, kv, static_cast<int>(kMaxShards));
+                restore_combo_text(h_split_n_, std::to_wstring(restore_n));
+                set_status(L"最小恢复数必须小于等于文件分片数。", true, true);
+                nv = restore_n;
+                reverted = true;
+            }
+        }
+
+        if (!reverted) {
+            if (ok_k && kv >= kMinShards && kv <= kMaxShards && ok_n && nv >= kv && nv <= kMaxShards) {
+                last_valid_k_ = kv;
+                last_valid_n_ = nv;
+                clear_kn_error_status_if_needed();
+            } else {
+                if (ok_k && kv >= kMinShards && kv <= kMaxShards && (!ok_n || kv <= nv)) {
+                    last_valid_k_ = kv;
+                }
+                if (ok_n && nv >= kMinShards && nv <= kMaxShards && (!ok_k || kv <= nv)) {
+                    last_valid_n_ = nv;
+                }
+            }
+        }
+
+        sync_preset_from_kn();
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        kn_checking_ = false;
+    }
+
+    void validate_kn_commit(int control_id) {
+        if (kn_sync_suppress_ || kn_checking_) return;
+        kn_checking_ = true;
+
+        int kv = 0, nv = 0;
+        bool ok_k = try_parse_exact_int(get_edit_text(h_split_k_), kv);
+        bool ok_n = try_parse_exact_int(get_edit_text(h_split_n_), nv);
+
+        if (control_id == IDC_SPLIT_EDIT_N) {
+            if (!ok_n || nv < kMinShards || nv > kMaxShards) {
+                int restore_n = std::clamp(last_valid_n_, static_cast<int>(kMinShards), static_cast<int>(kMaxShards));
+                if (ok_k && kv >= kMinShards && kv <= kMaxShards && restore_n < kv) restore_n = kv;
+                restore_combo_text(h_split_n_, std::to_wstring(restore_n));
+                set_status(L"文件分片数必须在 2 ~ 255 之间。", true, true);
+            } else if (ok_k && kv > nv) {
+                int restore_n = std::clamp(last_valid_n_, kv, static_cast<int>(kMaxShards));
+                restore_combo_text(h_split_n_, std::to_wstring(restore_n));
+                set_status(L"最小恢复数必须小于等于文件分片数。", true, true);
+                last_valid_n_ = restore_n;
+            } else if (!ok_k || kv <= nv) {
+                last_valid_n_ = nv;
+                clear_kn_error_status_if_needed();
+            }
+        } else if (control_id == IDC_SPLIT_EDIT_K) {
+            if (!ok_k || kv < kMinShards || kv > kMaxShards) {
+                int restore_k = (ok_n && nv >= kMinShards && nv <= kMaxShards)
+                                    ? std::clamp(last_valid_k_, static_cast<int>(kMinShards), nv)
+                                    : last_valid_k_;
+                restore_combo_text(h_split_k_, std::to_wstring(restore_k));
+                set_status(L"最小恢复数必须在 2 ~ 255 之间。", true, true);
+            } else if (ok_n && nv >= kMinShards && kv > nv) {
+                int restore_k = std::clamp(last_valid_k_, static_cast<int>(kMinShards), nv);
+                restore_combo_text(h_split_k_, std::to_wstring(restore_k));
+                set_status(L"最小恢复数必须小于等于文件分片数。", true, true);
+            } else if (!ok_n || kv <= nv) {
+                last_valid_k_ = kv;
+                clear_kn_error_status_if_needed();
+            }
+        }
+
+        sync_preset_from_kn();
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        kn_checking_ = false;
+    }
+
+    void handle_key_kn_sync(int changed_id, bool from_dropdown) {
+        if (kn_sync_suppress_ || kn_checking_) return;
+        kn_checking_ = true;
+
+        int kkv = 0, nkv = 0;
+        bool ok_kk = try_parse_exact_int(get_edit_text(h_split_kk_), kkv);
+        bool ok_nk = try_parse_exact_int(get_edit_text(h_split_nk_), nkv);
+
+        bool reverted = false;
+        if (changed_id == IDC_SPLIT_EDIT_NK && ok_nk && nkv > kMaxKeyShards) {
+            int restore_nk = std::clamp(last_valid_nk_, static_cast<int>(kMinShards), static_cast<int>(kMaxKeyShards));
+            if (ok_kk && kkv >= kMinShards && kkv <= kMaxKeyShards && restore_nk < kkv) restore_nk = kkv;
+            restore_combo_text(h_split_nk_, std::to_wstring(restore_nk));
+            set_status(L"密钥分片数必须在 2 ~ 64 之间。", true, true);
+            nkv = restore_nk;
+            reverted = true;
+        } else if (ok_kk && kkv > 0 && ok_nk && nkv >= kMinShards) {
+            if (changed_id == IDC_SPLIT_EDIT_KK && kkv > nkv) {
+                int restore_kk = std::clamp(last_valid_kk_, static_cast<int>(kMinShards), nkv);
+                restore_combo_text(h_split_kk_, std::to_wstring(restore_kk));
+                set_status(L"密钥恢复数必须小于等于密钥分片数。", true, true);
+                kkv = restore_kk;
+                reverted = true;
+            } else if (changed_id == IDC_SPLIT_EDIT_NK && from_dropdown && nkv < kkv) {
+                int restore_nk = std::clamp(last_valid_nk_, kkv, static_cast<int>(kMaxKeyShards));
+                restore_combo_text(h_split_nk_, std::to_wstring(restore_nk));
+                set_status(L"密钥恢复数必须小于等于密钥分片数。", true, true);
+                nkv = restore_nk;
+                reverted = true;
+            }
+        }
+
+        if (!reverted) {
+            if (ok_kk && kkv >= kMinShards && kkv <= kMaxKeyShards && ok_nk && nkv >= kkv && nkv <= kMaxKeyShards) {
+                last_valid_kk_ = kkv;
+                last_valid_nk_ = nkv;
+                clear_kn_error_status_if_needed();
+            } else {
+                if (ok_kk && kkv >= kMinShards && kkv <= kMaxKeyShards && (!ok_nk || kkv <= nkv)) {
+                    last_valid_kk_ = kkv;
+                }
+                if (ok_nk && nkv >= kMinShards && nkv <= kMaxKeyShards && (!ok_kk || kkv <= nkv)) {
+                    last_valid_nk_ = nkv;
+                }
+            }
+        }
+
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        kn_checking_ = false;
+    }
+
+    void validate_key_kn_commit(int control_id) {
+        if (kn_sync_suppress_ || kn_checking_) return;
+        kn_checking_ = true;
+
+        int kkv = 0, nkv = 0;
+        bool ok_kk = try_parse_exact_int(get_edit_text(h_split_kk_), kkv);
+        bool ok_nk = try_parse_exact_int(get_edit_text(h_split_nk_), nkv);
+
+        if (control_id == IDC_SPLIT_EDIT_NK) {
+            if (!ok_nk || nkv < kMinShards || nkv > kMaxKeyShards) {
+                int restore_nk = std::clamp(last_valid_nk_, static_cast<int>(kMinShards), static_cast<int>(kMaxKeyShards));
+                if (ok_kk && kkv >= kMinShards && kkv <= kMaxKeyShards && restore_nk < kkv) restore_nk = kkv;
+                restore_combo_text(h_split_nk_, std::to_wstring(restore_nk));
+                set_status(L"密钥分片数必须在 2 ~ 64 之间。", true, true);
+            } else if (ok_kk && kkv > nkv) {
+                int restore_nk = std::clamp(last_valid_nk_, kkv, static_cast<int>(kMaxKeyShards));
+                restore_combo_text(h_split_nk_, std::to_wstring(restore_nk));
+                set_status(L"密钥恢复数必须小于等于密钥分片数。", true, true);
+                last_valid_nk_ = restore_nk;
+            } else if (!ok_kk || kkv <= nkv) {
+                last_valid_nk_ = nkv;
+                clear_kn_error_status_if_needed();
+            }
+        } else if (control_id == IDC_SPLIT_EDIT_KK) {
+            if (!ok_kk || kkv < kMinShards || kkv > kMaxKeyShards) {
+                int restore_kk = (ok_nk && nkv >= kMinShards && nkv <= kMaxKeyShards)
+                                     ? std::clamp(last_valid_kk_, static_cast<int>(kMinShards), nkv)
+                                     : last_valid_kk_;
+                restore_combo_text(h_split_kk_, std::to_wstring(restore_kk));
+                set_status(L"密钥恢复数必须在 2 ~ 64 之间。", true, true);
+            } else if (ok_nk && nkv >= kMinShards && kkv > nkv) {
+                int restore_kk = std::clamp(last_valid_kk_, static_cast<int>(kMinShards), nkv);
+                restore_combo_text(h_split_kk_, std::to_wstring(restore_kk));
+                set_status(L"密钥恢复数必须小于等于密钥分片数。", true, true);
+            } else if (!ok_nk || kkv <= nkv) {
+                last_valid_kk_ = kkv;
+                clear_kn_error_status_if_needed();
+            }
+        }
+
+        InvalidateRect(hwnd_, nullptr, FALSE);
+        kn_checking_ = false;
+    }
+
 #ifndef SSS_PORTABLE
     void update_shell_menu_button() {
         HWND b = GetDlgItem(hwnd_, IDC_BTN_SHELL_MENU);
@@ -897,11 +1377,21 @@ private:
     }
 #endif
 
-    void set_status(const std::wstring& text, bool is_err = false) {
+    void set_status(const std::wstring& text, bool is_err = false, bool is_kn_err = false) {
         status_text_ = text;
         status_is_error_ = is_err;
+        status_is_kn_validation_err_ = is_kn_err;
+        if (is_err) {
+            MessageBeep(MB_ICONWARNING);
+        }
         RECT rc = ScaleRect(0, 772, 560, 68, dpi_);
         InvalidateRect(hwnd_, &rc, TRUE);
+    }
+
+    void clear_kn_error_status_if_needed() {
+        if (status_is_kn_validation_err_) {
+            set_status(L"就绪。可拖拽文件/文件夹到窗口，或点击添加按钮。", false, false);
+        }
     }
 
     void apply_launch_args() {
@@ -951,8 +1441,12 @@ private:
             if (sz > (100ull << 20)) { sug_k = 10; sug_n = 16; }
             else if (sz > (10ull << 20)) { sug_k = 5; sug_n = 9; }
             else if (sz < (1ull << 20)) { sug_k = 2; sug_n = 3; }
+            kn_sync_suppress_ = true;
+            last_valid_k_ = sug_k;
+            last_valid_n_ = sug_n;
             set_edit_text(h_split_k_, std::to_wstring(sug_k));
             set_edit_text(h_split_n_, std::to_wstring(sug_n));
+            kn_sync_suppress_ = false;
             sync_preset_from_kn();
             InvalidateRect(hwnd_, nullptr, FALSE);
         }
@@ -960,15 +1454,30 @@ private:
 
     void scan_restore_path(const std::wstring& path) {
         if (path.empty()) return;
+        rst_auto_restored_key_.clear();
         std::vector<DiscoveredArchiveGroup> groups;
         Status st = discover_shards_in_path(path, groups);
         rst_groups_.clear();
         SendMessageW(h_rst_group_list_, LB_RESETCONTENT, 0, 0);
 
         if (!st || groups.empty()) {
-            SetWindowTextW(h_rst_info_, L"未检索到有效的 SSStorage (*.sss) 分片文件。");
+            std::error_code ec;
+            fs::path p(path);
+            std::wstring err_msg;
+            if (!fs::exists(p, ec)) {
+                err_msg = L"所选路径不存在。";
+                SetWindowTextW(h_rst_info_, L"所选路径不存在。");
+            } else if (fs::is_directory(p, ec)) {
+                err_msg = L"未在所选目录中检索到分片文件。";
+                SetWindowTextW(h_rst_info_, L"未检索到有效的 SSStorage (*.sss) 分片文件。");
+            } else {
+                err_msg = st.code == StatusCode::FileNotFound
+                    ? L"未在所选路径中检索到有效的分片文件。"
+                    : format_core_error_zh(st);
+                SetWindowTextW(h_rst_info_, L"未检索到有效的 SSStorage (*.sss) 分片文件。");
+            }
             update_restore_credential_visibility();
-            set_status(st.ok() ? L"未找到分片文件。" : utf8_to_wide(st.message), true);
+            set_status(err_msg, true);
             return;
         }
 
@@ -1001,7 +1510,7 @@ private:
         }
 
         update_restore_selection_info();
-        set_status(L"扫描完成：共发现 " + std::to_wstring(rst_groups_.size()) + L" 组归档分片。");
+        set_status(L"扫描完成：共检索到 " + std::to_wstring(rst_groups_.size()) + L" 组归档分片。");
     }
 
     void update_restore_selection_info() {
@@ -1034,8 +1543,22 @@ private:
         SendMessageW(h_krst_group_list_, LB_RESETCONTENT, 0, 0);
 
         if (!st || groups.empty()) {
-            SetWindowTextW(h_krst_info_, L"未检索到有效的密钥分片 (*.ssskey.001 ...)。");
-            set_status(st.ok() ? L"未找到密钥分片。" : utf8_to_wide(st.message), true);
+            std::error_code ec;
+            fs::path p(path);
+            std::wstring err_msg;
+            if (!fs::exists(p, ec)) {
+                err_msg = L"所选路径不存在。";
+                SetWindowTextW(h_krst_info_, L"所选路径不存在。");
+            } else if (fs::is_directory(p, ec)) {
+                err_msg = L"未在所选目录中检索到密钥分片文件。";
+                SetWindowTextW(h_krst_info_, L"未检索到有效的密钥分片 (*.ssskey.001 ...)。");
+            } else {
+                err_msg = st.code == StatusCode::FileNotFound
+                    ? L"未在所选路径中检索到有效的密钥分片文件。"
+                    : format_core_error_zh(st);
+                SetWindowTextW(h_krst_info_, L"未检索到有效的密钥分片 (*.ssskey.001 ...)。");
+            }
+            set_status(err_msg, true);
             return;
         }
 
@@ -1062,7 +1585,7 @@ private:
             + L"/" + std::to_wstring(krst_groups_[0].nk_total)
             + (krst_groups_[0].can_restore() ? L"   → 可独立重建密钥" : L"   → 密钥分片不足");
         SetWindowTextW(h_krst_info_, info.c_str());
-        set_status(L"扫描完成：发现 " + std::to_wstring(krst_groups_.size()) + L" 组密钥分片。");
+        set_status(L"扫描完成：共检索到 " + std::to_wstring(krst_groups_.size()) + L" 组密钥分片。");
     }
 
     void start_split_worker() {
@@ -1077,12 +1600,26 @@ private:
             return;
         }
 
-        uint8_t k = parse_u8_clamped(get_edit_text(h_split_k_), 3, kMinShards, kMaxShards);
-        uint8_t n = parse_u8_clamped(get_edit_text(h_split_n_), 5, kMinShards, kMaxShards);
-        if (n < k) {
-            set_status(L"总分片数 N 不能小于最小恢复数 K。", true);
+        std::wstring ks = get_edit_text(h_split_k_);
+        std::wstring ns = get_edit_text(h_split_n_);
+        int k_int = 0, n_int = 0;
+        if (!try_parse_exact_int(ns, n_int) || n_int < kMinShards || n_int > kMaxShards) {
+            set_status(L"文件分片数必须在 2 ~ 255 之间。", true, true);
             return;
         }
+        if (!try_parse_exact_int(ks, k_int) || k_int < kMinShards || k_int > kMaxShards) {
+            set_status(L"最小恢复数必须在 2 ~ 255 之间。", true, true);
+            return;
+        }
+        if (k_int > n_int) {
+            set_status(L"最小恢复数必须小于等于文件分片数。", true, true);
+            return;
+        }
+        uint8_t k = static_cast<uint8_t>(k_int);
+        uint8_t n = static_cast<uint8_t>(n_int);
+        last_valid_k_ = k;
+        last_valid_n_ = n;
+        clear_kn_error_status_if_needed();
 
         SplitRequest req;
         req.input_paths = split_inputs_;
@@ -1126,14 +1663,28 @@ private:
                 return;
             }
         } else if (enc_sel == 3) {
-            req.encrypt_mode = EncryptMode::ShardedKeyFile;
-            req.key_shards_dir = get_edit_text(h_split_keydir_);
-            req.key_kk = parse_u8_clamped(get_edit_text(h_split_kk_), k, kMinShards, kMaxShards);
-            req.key_nk = parse_u8_clamped(get_edit_text(h_split_nk_), n, kMinShards, kMaxShards);
-            if (req.key_nk < req.key_kk) {
-                set_status(L"密钥分片总数 Nk 不能小于密钥最小恢复数 Kk。", true);
+            std::wstring kks = get_edit_text(h_split_kk_);
+            std::wstring nks = get_edit_text(h_split_nk_);
+            int kk_int = 0, nk_int = 0;
+            if (!try_parse_exact_int(nks, nk_int) || nk_int < kMinShards || nk_int > kMaxKeyShards) {
+                set_status(L"密钥分片数必须在 2 ~ 64 之间。", true, true);
                 return;
             }
+            if (!try_parse_exact_int(kks, kk_int) || kk_int < kMinShards || kk_int > kMaxKeyShards) {
+                set_status(L"密钥恢复数必须在 2 ~ 64 之间。", true, true);
+                return;
+            }
+            if (kk_int > nk_int) {
+                set_status(L"密钥恢复数必须小于等于密钥分片数。", true, true);
+                return;
+            }
+            req.encrypt_mode = EncryptMode::ShardedKeyFile;
+            req.key_shards_dir = get_edit_text(h_split_keydir_);
+            req.key_kk = static_cast<uint8_t>(kk_int);
+            req.key_nk = static_cast<uint8_t>(nk_int);
+            last_valid_kk_ = kk_int;
+            last_valid_nk_ = nk_int;
+            clear_kn_error_status_if_needed();
             req.also_save_single_keyfile = (SendMessageW(h_split_chk_also_, BM_GETCHECK, 0, 0) == BST_CHECKED);
         } else {
             req.encrypt_mode = EncryptMode::None;
@@ -1174,7 +1725,7 @@ private:
                 }
                 wr->open_folder_path = req.output_dir;
             } else {
-                wr->message = utf8_to_wide(st.message);
+                wr->message = format_core_error_zh(st);
             }
             PostMessageW(hwnd_, WM_APP_DONE, 0, reinterpret_cast<LPARAM>(wr));
         });
@@ -1184,12 +1735,12 @@ private:
         if (busy_) return;
         int sel = static_cast<int>(SendMessageW(h_rst_group_list_, LB_GETCURSEL, 0, 0));
         if (sel < 0 || sel >= static_cast<int>(rst_groups_.size())) {
-            set_status(L"请先扫描并选择一个分片归档。", true);
+            set_status(L"请先扫描并选择一个分片组。", true);
             return;
         }
         const auto& grp = rst_groups_[sel];
         if (!grp.can_restore()) {
-            set_status(L"当前归档的有效分片数量不足，无法恢复。", true);
+            set_status(L"当前分片组的有效分片数量不足，无法恢复。", true);
             return;
         }
 
@@ -1199,14 +1750,22 @@ private:
         }
         req.output_dir = get_edit_text(h_rst_outdir_);
         if (req.output_dir.empty()) {
-            set_status(L"请指定恢复输出目录。", true);
+            set_status(L"请指定输出目录。", true);
             return;
+        }
+        {
+            std::error_code ec;
+            fs::path out_p(req.output_dir);
+            if (!fs::exists(out_p, ec) || !fs::is_directory(out_p, ec)) {
+                set_status(L"选择的输出目录不存在。", true);
+                return;
+            }
         }
 
         if (grp.encrypt_mode == EncryptMode::Password) {
             std::wstring pwd = get_edit_text(h_rst_pass_);
             if (pwd.empty()) {
-                set_status(L"该归档采用密码加密，请输入密码。", true);
+                set_status(L"该分片组采用密码加密，请输入解压密码。", true);
                 return;
             }
             req.password_utf8 = wide_to_utf8(pwd);
@@ -1214,7 +1773,12 @@ private:
         } else if (grp.encrypt_mode == EncryptMode::SingleKeyFile) {
             req.key_file_path = get_edit_text(h_rst_keyfile_);
             if (req.key_file_path.empty()) {
-                set_status(L"该归档采用单一密钥文件加密，请选择 .ssskey 文件。", true);
+                set_status(L"该分片组采用单一密钥文件加密，请选择 .ssskey 文件。", true);
+                return;
+            }
+            std::error_code ec;
+            if (!fs::exists(fs::path(req.key_file_path), ec)) {
+                set_status(L"所选密钥文件 (.ssskey) 不存在。", true);
                 return;
             }
         } else if (grp.encrypt_mode == EncryptMode::ShardedKeyFile) {
@@ -1224,22 +1788,57 @@ private:
                 set_status(L"请选择重建后的 .ssskey 文件，或选择 .ssskey.* 密钥分片所在目录。", true);
                 return;
             }
-            if (req.key_file_path.empty()) {
+            std::error_code ec;
+            if (!req.key_file_path.empty()) {
+                if (!fs::exists(fs::path(req.key_file_path), ec)) {
+                    set_status(L"所选密钥文件 (.ssskey) 不存在。", true);
+                    return;
+                }
+            } else {
+                fs::path kp(ks_seed);
+                if (!fs::exists(kp, ec)) {
+                    set_status(L"所选密钥分片目录不存在。", true);
+                    return;
+                }
+                bool kp_is_dir = fs::is_directory(kp, ec);
                 std::vector<DiscoveredKeyGroup> kgrps;
-                if (discover_key_shards_in_path(ks_seed, kgrps).ok() && !kgrps.empty()) {
-                    for (const auto& kg : kgrps) {
-                        if (kg.key_set_id == grp.key_set_id && kg.can_restore()) {
+                Status kst = discover_key_shards_in_path(ks_seed, kgrps);
+                if (!kst.ok() || kgrps.empty()) {
+                    if (kp_is_dir) {
+                        set_status(L"未在所选目录中检索到密钥分片文件。", true);
+                    } else if (kst.code == StatusCode::FileNotFound) {
+                        set_status(L"未在所选路径中检索到有效的密钥分片文件。", true);
+                    } else {
+                        set_status(format_core_error_zh(kst), true);
+                    }
+                    return;
+                }
+                bool found_matching_id = false;
+                bool matching_can_restore = false;
+                for (const auto& kg : kgrps) {
+                    if (kg.key_set_id == grp.key_set_id) {
+                        found_matching_id = true;
+                        if (kg.can_restore()) {
                             req.key_shard_paths = kg.valid_paths;
+                            matching_can_restore = true;
                             break;
                         }
                     }
                 }
-                if (req.key_shard_paths.empty()) {
-                    set_status(L"未能找到与该归档匹配的足够 .ssskey.* 密钥分片。", true);
+                if (!matching_can_restore) {
+                    if (found_matching_id) {
+                        set_status(L"有效密钥分片数量不足，无法满足密钥恢复阈值。", true);
+                    } else {
+                        set_status(L"所选密钥分片与当前分片组不匹配。", true);
+                    }
                     return;
                 }
+                req.also_restore_key = true;
             }
         }
+
+        rst_auto_restored_key_.clear();
+        update_restore_credential_visibility();
 
         begin_worker([this, req = std::move(req)]() {
             RestoreResult res;
@@ -1250,13 +1849,15 @@ private:
             });
 
             auto* wr = new WorkerResult();
+            wr->is_restore = true;
             wr->ok = st.ok();
             if (st.ok()) {
+                wr->auto_restored_key_path = res.auto_restored_key_path;
                 wr->message = L"重建成功！已恢复「" + res.restored_name + L"」到 " + res.output_dir
                     + L" (使用 " + std::to_wstring(res.used_shard_indices.size()) + L"/" + std::to_wstring(res.n_total) + L" 片)。";
                 wr->open_folder_path = res.output_dir;
             } else {
-                wr->message = utf8_to_wide(st.message);
+                wr->message = format_core_error_zh(st);
             }
             PostMessageW(hwnd_, WM_APP_DONE, 0, reinterpret_cast<LPARAM>(wr));
         });
@@ -1269,6 +1870,17 @@ private:
             return;
         }
         begin_worker([this, seed]() {
+            fs::path p(seed);
+            std::error_code ec;
+            if (!fs::exists(p, ec)) {
+                auto* wr = new WorkerResult();
+                wr->is_verify_only = true;
+                wr->ok = false;
+                wr->message = L"所选路径不存在。";
+                PostMessageW(hwnd_, WM_APP_DONE, 0, reinterpret_cast<LPARAM>(wr));
+                return;
+            }
+            bool is_dir = fs::is_directory(p, ec);
             std::vector<DiscoveredArchiveGroup> groups;
             Status st = discover_shards_in_path(seed, groups);
             auto* wr = new WorkerResult();
@@ -1280,8 +1892,70 @@ private:
                     + std::to_wstring(g.valid_indices.size()) + L"/" + std::to_wstring(g.n_total) + L" 片 SHA-256 校验通过"
                     + (g.corrupted_indices.empty() ? L"，无损坏分片。" : (L"，检测到 " + std::to_wstring(g.corrupted_indices.size()) + L" 片损坏！"));
             } else {
-                wr->message = utf8_to_wide(st.ok() ? "未找到可校验的分片。" : st.message);
                 wr->ok = false;
+                if (is_dir) {
+                    wr->message = L"未在所选目录中检索到分片文件。";
+                } else if (st.code == StatusCode::FileNotFound || st.ok()) {
+                    wr->message = L"未在所选路径中检索到可校验的分片文件。";
+                } else {
+                    wr->message = format_core_error_zh(st);
+                }
+            }
+            PostMessageW(hwnd_, WM_APP_DONE, 0, reinterpret_cast<LPARAM>(wr));
+        });
+    }
+
+    void start_verify_key_shards_worker() {
+        std::wstring seed = get_edit_text(h_krst_seed_);
+        if (seed.empty()) {
+            set_status(L"请先选择目录或密钥分片文件再校验。", true);
+            return;
+        }
+        begin_worker([this, seed]() {
+            fs::path p(seed);
+            std::error_code ec;
+            if (!fs::exists(p, ec)) {
+                auto* wr = new WorkerResult();
+                wr->is_verify_only = true;
+                wr->ok = false;
+                wr->message = L"所选路径不存在。";
+                PostMessageW(hwnd_, WM_APP_DONE, 0, reinterpret_cast<LPARAM>(wr));
+                return;
+            }
+            bool is_dir = fs::is_directory(p, ec);
+            fs::path dir = is_dir ? p : p.parent_path();
+            if (dir.empty()) dir = fs::current_path(ec);
+
+            int total_candidates = 0;
+            int valid_count = 0;
+            int corrupted_count = 0;
+            for (const auto& entry : fs::directory_iterator(dir, ec)) {
+                if (!entry.is_regular_file(ec)) continue;
+                std::wstring fname = entry.path().filename().wstring();
+                if (!is_key_shard_filename(fname)) continue;
+                total_candidates++;
+                KeyShardFile ksf;
+                Status st = read_key_shard_file(entry.path().wstring(), ksf);
+                secure_zero(ksf.y_share.data(), ksf.y_share.size());
+                if (st.ok()) {
+                    valid_count++;
+                } else {
+                    corrupted_count++;
+                }
+            }
+
+            auto* wr = new WorkerResult();
+            wr->is_verify_only = true;
+            if (total_candidates > 0) {
+                wr->ok = (corrupted_count == 0 && valid_count > 0);
+                wr->message = L"校验完成：目录中共发现 " + std::to_wstring(total_candidates)
+                    + L" 个密钥分片，SHA-256 校验通过 " + std::to_wstring(valid_count) + L" 个"
+                    + (corrupted_count == 0 ? L"，无损坏分片。" : (L"，检测到 " + std::to_wstring(corrupted_count) + L" 个损坏分片！"));
+            } else {
+                wr->ok = false;
+                wr->message = is_dir
+                    ? L"未在所选目录中检索到密钥分片文件。"
+                    : L"未在所选路径中检索到可校验的密钥分片文件。";
             }
             PostMessageW(hwnd_, WM_APP_DONE, 0, reinterpret_cast<LPARAM>(wr));
         });
@@ -1296,13 +1970,27 @@ private:
         }
         const auto& grp = krst_groups_[sel];
         if (!grp.can_restore()) {
-            set_status(L"密钥分片数量不足，无法重建。", true);
+            set_status(L"有效密钥分片数量不足，无法重建密钥。", true);
             return;
         }
         std::wstring out_path = get_edit_text(h_krst_out_);
         if (out_path.empty()) {
             set_status(L"请指定重建后的 .ssskey 保存路径。", true);
             return;
+        }
+        {
+            std::error_code ec;
+            fs::path p(out_path);
+            if (fs::is_directory(p, ec)) {
+                set_status(L"输出路径不能是已存在的目录，请指定 .ssskey 文件路径。", true);
+                return;
+            }
+            fs::path parent = p.parent_path();
+            if (parent.empty()) parent = fs::current_path(ec);
+            if (!fs::exists(parent, ec) || !fs::is_directory(parent, ec)) {
+                set_status(L"选择的输出目录不存在。", true);
+                return;
+            }
         }
 
         KeyRestoreRequest req;
@@ -1328,7 +2016,7 @@ private:
                 fs::path p(res.output_key_path);
                 wr->open_folder_path = p.parent_path().wstring();
             } else {
-                wr->message = utf8_to_wide(st.message);
+                wr->message = format_core_error_zh(st);
             }
             PostMessageW(hwnd_, WM_APP_DONE, 0, reinterpret_cast<LPARAM>(wr));
         });
@@ -1355,7 +2043,15 @@ private:
         EnableWindow(h_krst_btn_run_, TRUE);
         progress_pct_ = wr && wr->ok ? 100 : 0;
         if (wr) {
-            set_status(wr->message, !wr->ok);
+            if (wr->is_restore) {
+                if (wr->ok && !wr->auto_restored_key_path.empty()) {
+                    rst_auto_restored_key_ = wr->auto_restored_key_path;
+                } else {
+                    rst_auto_restored_key_.clear();
+                }
+                update_restore_credential_visibility();
+            }
+            set_status(wr->ok ? wr->message : ensure_error_punct(wr->message), !wr->ok);
             if (wr->ok && !wr->open_folder_path.empty()) {
                 open_folder_in_explorer(wr->open_folder_path);
             }
@@ -1397,38 +2093,43 @@ private:
         tab_ind.right = S(tab_x + 104);
         FillRectColor(hdc, tab_ind, Palette::Blue);
 
-        // 4. Horizontal dividers inside Split tab & bottom status bar
-        if (active_tab_ == InitialTab::Split) {
-            RECT d1{S(24), S(532), S(536), S(533)};
-            FillRectColor(hdc, d1, Palette::Divider);
-        }
-
+        // 4. Bottom status bar divider (no horizontal divider above Section 3 on Split tab)
         // Minimalist K-of-N visual shard strip on Split tab (left/right aligned with file listbox)
         if (active_tab_ == InitialTab::Split) {
             uint8_t k = parse_u8_clamped(get_edit_text(h_split_k_), 3, 1, 255);
             uint8_t n = parse_u8_clamped(get_edit_text(h_split_n_), 5, 1, 255);
             if (n < k) n = k;
-            RECT strip_bg{S(24), S(506), S(536), S(528)};
+            RECT strip_bg{S(24), S(532), S(536), S(554)};
             FillRectColor(hdc, strip_bg, Palette::Bg);
 
             int bar_left = S(24);
-            int bar_top = S(510);
+            int bar_top = S(536);
             int bar_w = S(512);
             int bar_h = S(12);
-            int visible_n = std::min<int>(n, 40);
-            int gap = visible_n > 20 ? 1 : 3;
-            int cell_w = std::max(2, (bar_w - (visible_n - 1) * S(gap)) / visible_n);
-            int actual_k = (n <= 40) ? k : std::max(1, (k * visible_n) / n);
 
-            for (int i = 0; i < visible_n; ++i) {
-                RECT cell{bar_left + i * (cell_w + S(gap)), bar_top,
-                          bar_left + i * (cell_w + S(gap)) + cell_w, bar_top + bar_h};
-                if (i < actual_k) {
-                    FillRectColor(hdc, cell, Palette::Dark);
-                } else {
-                    FillRectColor(hdc, cell, Palette::Bg);
-                    DrawBorderRect(hdc, cell, Palette::Dark, 1);
+            if (n <= 40) {
+                int gap = n > 20 ? 1 : 3;
+                int cell_w = std::max(2, (bar_w - (n - 1) * S(gap)) / n);
+                for (int i = 0; i < n; ++i) {
+                    RECT cell{bar_left + i * (cell_w + S(gap)), bar_top,
+                              bar_left + i * (cell_w + S(gap)) + cell_w, bar_top + bar_h};
+                    if (i < k) {
+                        FillRectColor(hdc, cell, Palette::Dark);
+                    } else {
+                        FillRectColor(hdc, cell, Palette::Bg);
+                        DrawBorderRect(hdc, cell, Palette::Dark, 1);
+                    }
                 }
+            } else {
+                RECT bar{bar_left, bar_top, bar_left + bar_w, bar_top + bar_h};
+                FillRectColor(hdc, bar, Palette::Bg);
+                int fill_w = MulDiv(bar_w, k, n);
+                if (fill_w > bar_w) fill_w = bar_w;
+                if (fill_w > 0) {
+                    RECT fill_rc{bar.left, bar.top, bar.left + fill_w, bar.bottom};
+                    FillRectColor(hdc, fill_rc, Palette::Dark);
+                }
+                DrawBorderRect(hdc, bar, Palette::Dark, 1);
             }
         }
 
@@ -1477,7 +2178,7 @@ private:
             case WM_CTLCOLORSTATIC: {
                 HDC hdc = reinterpret_cast<HDC>(wp);
                 HWND ctl = reinterpret_cast<HWND>(lp);
-                if (ctl == h_rst_info_ || ctl == h_krst_info_) {
+                if (ctl == h_rst_info_ || ctl == h_krst_info_ || ctl == h_rst_key_info_) {
                     SetTextColor(hdc, Palette::Dark);
                     SetBkColor(hdc, Palette::Surface);
                     return reinterpret_cast<LRESULT>(brush_surface_);
@@ -1590,16 +2291,50 @@ private:
                 if (id == IDC_SPLIT_PRESET && code == CBN_SELCHANGE) {
                     int sel = static_cast<int>(SendMessageW(h_split_preset_, CB_GETCURSEL, 0, 0));
                     if (sel >= 0 && sel < kPresetCount) {
-                        set_edit_text(h_split_k_, std::to_wstring(kPresets[sel].k));
-                        set_edit_text(h_split_n_, std::to_wstring(kPresets[sel].n));
+                        kn_sync_suppress_ = true;
+                        pending_kn_changed_id_ = 0;
+                        pending_key_kn_changed_id_ = 0;
+                        pending_kn_from_dropdown_ = false;
+                        last_valid_k_ = kPresets[sel].k;
+                        last_valid_n_ = kPresets[sel].n;
+                        set_edit_text(h_split_k_, std::to_wstring(last_valid_k_));
+                        set_edit_text(h_split_n_, std::to_wstring(last_valid_n_));
+                        kn_sync_suppress_ = false;
+                        clear_kn_error_status_if_needed();
                         InvalidateRect(hwnd_, nullptr, FALSE);
                     }
                     return 0;
                 }
                 if ((id == IDC_SPLIT_EDIT_K || id == IDC_SPLIT_EDIT_N) &&
-                    (code == CBN_EDITCHANGE || code == CBN_SELCHANGE)) {
-                    sync_preset_from_kn();
-                    InvalidateRect(hwnd_, nullptr, FALSE);
+                    (code == CBN_EDITCHANGE || code == CBN_SELCHANGE || code == CBN_SELENDOK || code == CBN_CLOSEUP)) {
+                    pending_kn_changed_id_ = id;
+                    if (code == CBN_SELCHANGE || code == CBN_SELENDOK || code == CBN_CLOSEUP) {
+                        pending_kn_from_dropdown_ = true;
+                    }
+                    if (!kn_sync_posted_) {
+                        kn_sync_posted_ = true;
+                        PostMessageW(hwnd_, WM_APP_KN_SYNC, 0, 0);
+                    }
+                    return 0;
+                }
+                if ((id == IDC_SPLIT_EDIT_K || id == IDC_SPLIT_EDIT_N) && code == CBN_KILLFOCUS) {
+                    validate_kn_commit(id);
+                    return 0;
+                }
+                if ((id == IDC_SPLIT_EDIT_KK || id == IDC_SPLIT_EDIT_NK) &&
+                    (code == CBN_EDITCHANGE || code == CBN_SELCHANGE || code == CBN_SELENDOK || code == CBN_CLOSEUP)) {
+                    pending_key_kn_changed_id_ = id;
+                    if (code == CBN_SELCHANGE || code == CBN_SELENDOK || code == CBN_CLOSEUP) {
+                        pending_kn_from_dropdown_ = true;
+                    }
+                    if (!kn_sync_posted_) {
+                        kn_sync_posted_ = true;
+                        PostMessageW(hwnd_, WM_APP_KN_SYNC, 0, 0);
+                    }
+                    return 0;
+                }
+                if ((id == IDC_SPLIT_EDIT_KK || id == IDC_SPLIT_EDIT_NK) && code == CBN_KILLFOCUS) {
+                    validate_key_kn_commit(id);
                     return 0;
                 }
                 if (id == IDC_SPLIT_ENCMODE && code == CBN_SELCHANGE) {
@@ -1646,9 +2381,11 @@ private:
                         pos = z + 1;
                     }
                     if (!files.empty()) {
+                        rst_auto_restored_key_.clear();
                         set_edit_text(h_rst_seed_, files[0]);
                         std::vector<DiscoveredArchiveGroup> groups;
-                        if (discover_shards_from_files(files, groups).ok()) {
+                        Status st = discover_shards_from_files(files, groups);
+                        if (st.ok() && !groups.empty()) {
                             rst_groups_ = std::move(groups);
                             SendMessageW(h_rst_group_list_, LB_RESETCONTENT, 0, 0);
                             for (const auto& g : rst_groups_) {
@@ -1660,11 +2397,18 @@ private:
                             }
                             SendMessageW(h_rst_group_list_, LB_SETCURSEL, 0, 0);
                             update_restore_selection_info();
+                        } else {
+                            rst_groups_.clear();
+                            SendMessageW(h_rst_group_list_, LB_RESETCONTENT, 0, 0);
+                            SetWindowTextW(h_rst_info_, L"未检索到有效的 SSStorage (*.sss) 分片文件。");
+                            update_restore_credential_visibility();
+                            set_status(format_core_error_zh(st, L"未在所选文件中检索到有效的分片文件。"), true);
                         }
                     }
                     return 0;
                 }
                 if (id == IDC_RST_CLEAR && code == BN_CLICKED) {
+                    rst_auto_restored_key_.clear();
                     set_edit_text(h_rst_seed_, L"");
                     rst_groups_.clear();
                     SendMessageW(h_rst_group_list_, LB_RESETCONTENT, 0, 0);
@@ -1731,6 +2475,10 @@ private:
                     SetWindowTextW(h_krst_info_, L"尚未扫描到密钥分片 (.ssskey.001 ...)。");
                     return 0;
                 }
+                if (id == IDC_KRST_BTN_VERIFY && code == BN_CLICKED) {
+                    start_verify_key_shards_worker();
+                    return 0;
+                }
                 if (id == IDC_KRST_OUT_BR && code == BN_CLICKED) {
                     COMDLG_FILTERSPEC flt[] = {{L"SSStorage 密钥文件 (*.ssskey)", L"*.ssskey"}};
                     std::wstring f = pick_save_file_dialog(hwnd_, L"保存重建后的密钥文件",
@@ -1771,6 +2519,45 @@ private:
                 if (pm) {
                     progress_pct_ = pm->percent;
                     set_status(pm->stage.empty() ? L"正在处理..." : pm->stage, false);
+                }
+                return 0;
+            }
+
+            case WM_KEYDOWN:
+                if (wp == VK_RETURN && active_tab_ == InitialTab::Split) {
+                    HWND f = GetFocus();
+                    if (f && GetParent(f) == h_split_k_) {
+                        validate_kn_commit(IDC_SPLIT_EDIT_K);
+                        return 0;
+                    }
+                    if (f && GetParent(f) == h_split_n_) {
+                        validate_kn_commit(IDC_SPLIT_EDIT_N);
+                        return 0;
+                    }
+                    if (f && GetParent(f) == h_split_kk_) {
+                        validate_key_kn_commit(IDC_SPLIT_EDIT_KK);
+                        return 0;
+                    }
+                    if (f && GetParent(f) == h_split_nk_) {
+                        validate_key_kn_commit(IDC_SPLIT_EDIT_NK);
+                        return 0;
+                    }
+                }
+                break;
+
+            case WM_APP_KN_SYNC: {
+                kn_sync_posted_ = false;
+                int file_id = pending_kn_changed_id_;
+                int key_id = pending_key_kn_changed_id_;
+                bool from_dd = pending_kn_from_dropdown_;
+                pending_kn_changed_id_ = 0;
+                pending_key_kn_changed_id_ = 0;
+                pending_kn_from_dropdown_ = false;
+                if (file_id) {
+                    handle_kn_sync(file_id, from_dd);
+                }
+                if (key_id) {
+                    handle_key_kn_sync(key_id, from_dd);
                 }
                 return 0;
             }

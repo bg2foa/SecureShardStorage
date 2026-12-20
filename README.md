@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.2.0-blue.svg)](#)
+[![Version](https://img.shields.io/badge/version-v0.2.1-blue.svg)](#)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -19,14 +19,14 @@
   - **不加密**：仅执行 CSX-AONT 与 Reed-Solomon 分片
   - **传统密码加密**：纯 C++17 实现并通过 **RFC 9106** 官方测试向量验证的 **Argon2id**（支持快速 / 标准 / 高强度三档参数）+ Windows CNG 硬件加速 **AES-256-GCM**，AAD 绑定归档元数据防篡改
   - **单一密钥文件（`*.ssskey`）**：随机 256-bit AES 密钥绑定 Key Set UUID
-  - **分片密钥文件（`*.ssskey.001` ~）**：基于独立有限域 $GF(2^8)$（多项式 `0x11B`）的 **Shamir 秘密共享**，支持与主数据独立配置阈值与总数，并支持单独重建密钥
+  - **分片密钥文件（`*.ssskey.001` ~，2 ~ 64 片）**：基于独立有限域 $GF(2^8)$（多项式 `0x11B`）的 **Shamir 秘密共享**，支持与主数据独立配置阈值与总数，并支持单独重建密钥及目录完整性校验
 - **单分片超 4 GB 保护**：分片写入磁盘前自动校验单分片文件大小，当单片超过 4 GB 时弹出提示交由用户决定是否继续（CLI 支持交互确认或 `-y / --yes`）
 - **智能检索与容错重建**：
   - 右键任意 `*.sss` 分片或扫描目录时，按文件头内 128-bit Archive UUID 自动归组，支持多组共存、跨目录聚合、自动跳过损坏分片与完整性校验
   - 严格拦截 Zip-Slip 路径穿越与 TAR 载荷 SHA-256 校验
 - **双发行形态（x64 / x86 原生静态编译）**：
   - **安装版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：默认安装至 `C:\Program Files\SecureShardStorage`（32 位为 `Program Files (x86)`），提供 7-Zip 风格全局 HKLM 级联右键菜单及标准系统卸载程序
-  - **免安装独立版（`SSStorage.exe`）**：单文件便携运行，不含右键菜单注册逻辑
+  - **免安装独立版（`SSStorage-x64.exe` / `SSStorage-x86.exe`）**：单文件便携运行，不含右键菜单注册逻辑
 - **极简扁平化 GUI 与完整 CLI**：黑白为主、少量蓝/红点缀的扁平化界面（宽 2: 长 3 竖屏比例，支持直接拖拽文件/文件夹到窗口），并内置 `split` / `restore` / `verify` / `keygen` / `key-restore` 命令行接口
 
 ---
@@ -37,7 +37,7 @@
 | :--- | :--- | :--- |
 | 数据分片 | `<名称>.sss.001` ~ `<名称>.sss.255` | 128B 固定文件头（含版本号、128-bit Archive UUID、K/N、Nonce、KDF 参数、归档名 UTF-8）+ RS 载荷 + 32B SHA-256 尾部校验 |
 | 单一密钥文件 | `<名称>.ssskey` | 64B 固定文件头（含 Key Set UUID、标签）+ 32B 密钥载荷 + SHA-256 校验 |
-| 密钥分片文件 | `<名称>.ssskey.001` ~ `<名称>.ssskey.255` | 64B 固定文件头（含 Key Set UUID、$K_k / N_k$、分片序号 `share_x`）+ 32B Shamir 份额 + SHA-256 校验 |
+| 密钥分片文件 | `<名称>.ssskey.001` ~ `<名称>.ssskey.064` | 64B 固定文件头（含 Key Set UUID、$K_k / N_k$（`2 ~ 64`）、分片序号 `share_x`）+ 32B Shamir 份额 + SHA-256 校验 |
 
 > **说明**：$GF(2^8)$ Reed-Solomon 分片采用本工具私有格式（多项式 `0x11D`），CSX-AONT 与 Shamir 密钥共享采用独立 AES 域多项式 `0x11B`，不与其他第三方分片工具格式互通。分片前后请确保同时满足数据分片阈值 $K$ 与密钥分片阈值 $K_k$（若启用密钥分片加密）。
 
@@ -64,8 +64,8 @@ SecureShardStorage/
 ├── tests/
 │   └── test_core.cpp         # 密码学、压缩、TAR、分片与端到端集成测试套件
 └── build/
-    ├── x64/                  # 64 位产物（SSStorage.exe / SSStorage-Setup-x64.exe）
-    └── x86/                  # 32 位产物（SSStorage.exe / SSStorage-Setup-x86.exe）
+    ├── x64/                  # 64 位产物（SSStorage-x64.exe / SSStorage-Setup-x64.exe）
+    └── x86/                  # 32 位产物（SSStorage-x86.exe / SSStorage-Setup-x86.exe）
 ```
 
 ---
@@ -91,8 +91,8 @@ SecureShardStorage/
 ```
 
 编译完成后在 `build/x64/` 与 `build/x86/` 下生成：
-- `SSStorage.exe`：免安装便携版（不含右键菜单注册能力）
 - `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`：自解压安装包（默认安装至 `C:\Program Files\SecureShardStorage`，支持静默参数 `/S` 及自定义目录 `/D=<路径>`）
+- `SSStorage-x64.exe` / `SSStorage-x86.exe`：免安装便携版（文件名含架构标识，不含右键菜单注册能力）
 
 ---
 
@@ -132,7 +132,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
 ## 使用提示
 
 - **单分片大小**：单分片超过 4 GB 会影响 FAT32 U 盘/移动硬盘存储并增加内存峰值；面对超大文件建议增大总分片数或适当调小最小恢复数 $K$。
-- **版本兼容**：所有 `0.x` 正式发布的 `v0.2.0` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` 生成的 `.sss` / `.ssskey` 文件完全兼容。
+- **版本兼容**：`v0.2.1` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` / `v0.2.0` 生成的 `.sss` / `.ssskey` 文件完全兼容。
 
 ---
 

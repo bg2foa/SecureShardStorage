@@ -299,6 +299,16 @@ static void test_full_pipeline() {
         CHECK(st.ok() && groups.size() == 1, "Case1 auto-discover failed");
         CHECK(groups[0].valid_indices.size() == 3 && groups[0].can_restore(), "Case1 should have 3 valid shards");
 
+        // Non-existent output dir must be rejected without creating it
+        fs::path missing_out = root / "case1_missing_out";
+        RestoreRequest miss_req;
+        miss_req.shard_paths = {sres.shard_files[2]};
+        miss_req.output_dir = missing_out.wstring();
+        RestoreResult miss_res;
+        st = restore_archive(miss_req, miss_res);
+        CHECK(!st.ok() && st.code == StatusCode::FileNotFound && !fs::exists(missing_out), "Case1 missing output dir should be rejected");
+
+        fs::create_directories(out_dir);
         RestoreRequest rreq;
         rreq.shard_paths = {sres.shard_files[2]}; // Only pass 1 file -> pipeline must find siblings!
         rreq.output_dir = out_dir.wstring();
@@ -338,6 +348,7 @@ static void test_full_pipeline() {
         }
 
         // Wrong password must fail
+        fs::create_directories(out_dir);
         RestoreRequest bad_req;
         bad_req.shard_paths = {sres.shard_files[0]};
         bad_req.output_dir = out_dir.wstring();
@@ -383,6 +394,7 @@ static void test_full_pipeline() {
         CHECK(st.ok() && !sres.single_key_file.empty(), "Case3 split failed: " + st.message);
 
         // Auto-restore if .ssskey is in same folder? No, verify explicit key_file_path works
+        fs::create_directories(out_dir);
         RestoreRequest rreq;
         rreq.shard_paths = {sres.shard_files[0]};
         rreq.output_dir = out_dir.wstring();
@@ -423,6 +435,16 @@ static void test_full_pipeline() {
         st = discover_key_shards_in_path(sres.key_shard_files[0], kgroups);
         CHECK(st.ok() && kgroups.size() == 1 && kgroups[0].can_restore(), "Case4 key shard auto-discover failed");
 
+        // Non-existent output directory must be rejected without creating it
+        KeyRestoreRequest bad_krreq;
+        bad_krreq.key_shard_paths = {sres.key_shard_files[1], sres.key_shard_files[4]};
+        bad_krreq.output_key_path = (restored_key_dir / "missing_parent" / "bad.ssskey").wstring();
+        KeyRestoreResult bad_krres;
+        st = restore_key_shards(bad_krreq, bad_krres);
+        CHECK(!st.ok() && st.code == StatusCode::FileNotFound && !fs::exists(restored_key_dir / "missing_parent"),
+              "Case4 key restore with missing output dir should fail without creating dir");
+
+        fs::create_directories(restored_key_dir);
         KeyRestoreRequest krreq;
         krreq.key_shard_paths = {sres.key_shard_files[1], sres.key_shard_files[4]};
         krreq.output_key_path = (restored_key_dir / "vault_restored.ssskey").wstring();
@@ -431,24 +453,43 @@ static void test_full_pipeline() {
         CHECK(st.ok(), "Case4 standalone key restore failed: " + st.message);
 
         // 4b. Restore data using standalone reconstructed .ssskey
+        fs::create_directories(out_dir);
         RestoreRequest rreq1;
         rreq1.shard_paths = {sres.shard_files[0]};
         rreq1.output_dir = out_dir.wstring();
         rreq1.key_file_path = krreq.output_key_path;
+        rreq1.also_restore_key = true;
         RestoreResult rres;
         st = restore_archive(rreq1, rres);
         CHECK(st.ok(), "Case4 restore with standalone key failed: " + st.message);
+        CHECK(rres.auto_restored_key_path.empty(), "Case4 existing .ssskey restore should not report auto-restored key");
         CHECK(read_file_eq(root / "src_dir" / "readme.txt", out_dir / "src_dir" / "readme.txt"), "Case4 readme mismatch");
 
-        // 4c. One-step direct restore using raw key shards directly (without saving .ssskey first)
+        // 4c. One-step direct restore using raw key shards directly + auto-persist .ssskey
         fs::path out_dir2 = root / "case4_out2";
+        fs::create_directories(out_dir2);
         RestoreRequest rreq2;
         rreq2.shard_paths = {sres.shard_files[0]};
         rreq2.output_dir = out_dir2.wstring();
         rreq2.key_shard_paths = {sres.key_shard_files[0], sres.key_shard_files[3]};
+        rreq2.also_restore_key = true;
         st = restore_archive(rreq2, rres);
         CHECK(st.ok(), "Case4 one-step restore with raw key shards failed: " + st.message);
         CHECK(read_file_eq(root / "src_dir" / "readme.txt", out_dir2 / "src_dir" / "readme.txt"), "Case4_2 readme mismatch");
+        CHECK(!rres.auto_restored_key_path.empty() && fs::is_regular_file(rres.auto_restored_key_path),
+              "Case4 one-step restore should persist auto-restored .ssskey into output_dir");
+
+        // 4d. Verify the auto-restored .ssskey can independently decrypt into out_dir3
+        fs::path out_dir3 = root / "case4_out3";
+        fs::create_directories(out_dir3);
+        RestoreRequest rreq3;
+        rreq3.shard_paths = {sres.shard_files[0]};
+        rreq3.output_dir = out_dir3.wstring();
+        rreq3.key_file_path = rres.auto_restored_key_path;
+        RestoreResult rres3;
+        st = restore_archive(rreq3, rres3);
+        CHECK(st.ok(), "Case4 restore using auto-restored .ssskey failed: " + st.message);
+        CHECK(read_file_eq(root / "src_dir" / "readme.txt", out_dir3 / "src_dir" / "readme.txt"), "Case4_3 readme mismatch");
     }
 
     // --- Case 5: Multiple archives coexisting in one directory ---

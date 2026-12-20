@@ -292,6 +292,16 @@ Status restore_archive(const RestoreRequest& req, RestoreResult& res, const Prog
     if (req.shard_paths.empty()) {
         return Status::Error(StatusCode::InvalidArgument, "No shard files provided");
     }
+    if (req.output_dir.empty()) {
+        return Status::Error(StatusCode::InvalidArgument, "Output directory is required");
+    }
+    {
+        std::error_code ec;
+        fs::path out_dir(req.output_dir);
+        if (!fs::exists(out_dir, ec) || !fs::is_directory(out_dir, ec)) {
+            return Status::Error(StatusCode::FileNotFound, "Output directory does not exist");
+        }
+    }
 
     // Expand any single-file path (e.g. from right-click) to also include sibling .sss files in its directory
     std::vector<std::wstring> expanded_paths;
@@ -408,6 +418,8 @@ Status restore_archive(const RestoreRequest& req, RestoreResult& res, const Prog
 
     // 3. Optional decryption
     ScopedVecGuard comp_guard;
+    ScopedKeyGuard auto_key_guard;
+    bool has_auto_key = false;
     if (hdr.is_encrypted()) {
         if (body_guard.buf.size() < kAesTagSize + hdr.compressed_size) {
             return Status::Error(StatusCode::FormatError, "Encrypted payload is truncated");
@@ -464,6 +476,10 @@ Status restore_archive(const RestoreRequest& req, RestoreResult& res, const Prog
                 st = shamir_restore_key(shares, kk, key_guard.key);
                 for (auto& sh : shares) secure_zero(sh.y.data(), sh.y.size());
                 if (!st) return st;
+                if (req.also_restore_key) {
+                    auto_key_guard.key = key_guard.key;
+                    has_auto_key = true;
+                }
             } else {
                 return Status::Error(StatusCode::WrongPasswordOrKey, "Key shards (.ssskey.*) or reconstructed .ssskey file required");
             }
@@ -509,8 +525,40 @@ Status restore_archive(const RestoreRequest& req, RestoreResult& res, const Prog
     // 6. Safe TAR extraction into output_dir
     st = unpack_tar_to_dir(inner_guard.buf.data() + kInnerHeaderSize, static_cast<size_t>(expected_tar_size),
                            req.output_dir, progress);
+    if (!st) {
+        secure_zero(inner_guard.buf);
+        return st;
+    }
+
+    // 7. Optionally persist reconstructed .ssskey alongside restored archive when using raw key shards
+    if (req.also_restore_key && has_auto_key &&
+        hdr.encrypt_mode() == EncryptMode::ShardedKeyFile &&
+        req.key_file_path.empty() && !req.key_shard_paths.empty()) {
+        std::wstring clean_base = res.restored_name;
+        for (auto& ch : clean_base) {
+            if (ch == L'/' || ch == L'\\' || ch == L':' || ch == L'*' ||
+                ch == L'?' || ch == L'"' || ch == L'<' || ch == L'>' || ch == L'|') {
+                ch = L'_';
+            }
+        }
+        if (clean_base.empty()) clean_base = L"restored_key";
+        fs::path key_out = fs::path(req.output_dir) / (clean_base + L".ssskey");
+
+        SingleKeyFile restored_kf;
+        restored_kf.key_set_id = hdr.key_set_id;
+        restored_kf.key = auto_key_guard.key;
+        restored_kf.label_utf8 = hdr.archive_name_utf8;
+        st = write_single_key_file(key_out.wstring(), restored_kf);
+        secure_zero(restored_kf.key.data(), restored_kf.key.size());
+        if (!st) {
+            secure_zero(inner_guard.buf);
+            return st;
+        }
+        res.auto_restored_key_path = key_out.wstring();
+    }
+
     secure_zero(inner_guard.buf);
-    return st;
+    return Status::OK();
 }
 
 // ============================================================
@@ -525,6 +573,17 @@ Status restore_key_shards(const KeyRestoreRequest& req, KeyRestoreResult& res, c
     }
     if (req.output_key_path.empty()) {
         return Status::Error(StatusCode::InvalidArgument, "Output .ssskey path is required");
+    }
+    {
+        std::error_code ec;
+        fs::path out_p(req.output_key_path);
+        if (fs::is_directory(out_p, ec)) {
+            return Status::Error(StatusCode::InvalidArgument, "Output path points to a directory");
+        }
+        fs::path parent = out_p.parent_path();
+        if (!parent.empty() && (!fs::exists(parent, ec) || !fs::is_directory(parent, ec))) {
+            return Status::Error(StatusCode::FileNotFound, "Output directory does not exist");
+        }
     }
 
     std::vector<ShamirKeyShare> shares;

@@ -136,6 +136,7 @@ Status discover_shards_from_files(const std::vector<std::wstring>& file_paths,
                                   std::vector<DiscoveredArchiveGroup>& groups_out);
 
 // Auto-scan directory containing seed_path for .ssskey.* shards
+bool is_key_shard_filename(const std::wstring& filename);
 Status discover_key_shards_in_path(const std::wstring& seed_path,
                                    std::vector<DiscoveredKeyGroup>& groups_out);
 

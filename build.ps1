@@ -72,17 +72,19 @@ function Build-Arch {
     )
 
     $OutDir = "build\$Arch"
-    Write-Host "[3/4] Building $Arch SSStorage.exe, Uninstall.exe and SSStorage-Setup-$Arch.exe..." -ForegroundColor Cyan
+    $PortableExe = "SSStorage-$Arch.exe"
+    $ArchDef = if ($Arch -eq "x64") { "-DSSS_ARCH_X64" } else { "-DSSS_ARCH_X86" }
+    Write-Host "[3/4] Building $Arch $PortableExe, Uninstall.exe and SSStorage-Setup-$Arch.exe..." -ForegroundColor Cyan
 
     # Compile portable app icon + version resource + asInvoker manifest
-    & $Windres -I src\res -DSSS_PORTABLE src\res\ssstorage.rc -O coff -o "$OutDir\ssstorage_portable_res.o"
+    & $Windres -I src\res -DSSS_PORTABLE $ArchDef src\res\ssstorage.rc -O coff -o "$OutDir\ssstorage_portable_res.o"
     if ($LASTEXITCODE -ne 0) { throw "$Arch portable ssstorage.rc failed." }
 
-    # 1. Portable standalone executable: SSStorage.exe (no context-menu registration)
+    # 1. Portable standalone executable: SSStorage-<arch>.exe (no context-menu registration)
     & $Cxx @CommonFlags @CommonDefs -DSSS_PORTABLE -Isrc @AppSrcsPortable "$OutDir\ssstorage_portable_res.o" `
-        -o "$OutDir\SSStorage.exe" -municode -mwindows -static -s "-Wl,--gc-sections" `
+        -o "$OutDir\$PortableExe" -municode -mwindows -static -s "-Wl,--gc-sections" `
         -lbcrypt -lshell32 -lole32 -luuid -lcomctl32 -luxtheme
-    if ($LASTEXITCODE -ne 0) { throw "$Arch portable SSStorage.exe build failed." }
+    if ($LASTEXITCODE -ne 0) { throw "$Arch portable $PortableExe build failed." }
 
     # Compile installed app icon + version resource + asInvoker manifest
     & $Windres -I src\res src\res\ssstorage.rc -O coff -o "$OutDir\ssstorage_res.o"
@@ -137,9 +139,9 @@ Remove-Item -Force -ErrorAction SilentlyContinue "build\pack_payload.exe", "buil
 
 Write-Host "[4/4] Build artifacts summary:" -ForegroundColor Green
 $Artifacts = @(
-    "build\x64\SSStorage.exe",
+    "build\x64\SSStorage-x64.exe",
     "build\x64\SSStorage-Setup-x64.exe",
-    "build\x86\SSStorage.exe",
+    "build\x86\SSStorage-x86.exe",
     "build\x86\SSStorage-Setup-x86.exe"
 )
 foreach ($f in $Artifacts) {

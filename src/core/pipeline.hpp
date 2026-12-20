@@ -60,6 +60,7 @@ struct RestoreRequest {
     std::string password_utf8;
     std::wstring key_file_path;                  // Single .ssskey file
     std::vector<std::wstring> key_shard_paths;   // Direct .ssskey.* shards for one-step restore!
+    bool also_restore_key = false;               // When restoring via key_shard_paths, also write reconstructed .ssskey into output_dir
 };
 
 struct RestoreResult {
@@ -69,6 +70,7 @@ struct RestoreResult {
     std::vector<uint8_t> used_shard_indices;
     std::vector<uint8_t> skipped_corrupted_indices;
     std::wstring output_dir;
+    std::wstring auto_restored_key_path;
 };
 
 struct KeyRestoreRequest {
