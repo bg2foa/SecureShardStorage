@@ -37,12 +37,14 @@ $CoreSrcs = @(
 $AppSrcsPortable = @("src\main.cpp") + $CoreSrcs + @(
     "src\cli\cli.cpp",
     "src\gui\dialogs.cpp",
+    "src\gui\i18n.cpp",
     "src\gui\app.cpp"
 )
 $AppSrcsInstalled = @("src\main.cpp") + $CoreSrcs + @(
     "src\cli\cli.cpp",
     "src\shell\context_menu.cpp",
     "src\gui\dialogs.cpp",
+    "src\gui\i18n.cpp",
     "src\gui\app.cpp"
 )
 

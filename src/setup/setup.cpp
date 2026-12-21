@@ -768,9 +768,9 @@ struct SetupUi {
                 SelectObject(hdc, self->font_ui);
                 SetTextColor(hdc, Palette::Muted);
 #ifdef _WIN64
-                std::wstring sub = L"SecureShardStorage v" + utf8_to_wide(kVersionString) + L" · 64-bit 安装包";
+                std::wstring sub = L"SecureShardStorage " + utf8_to_wide(kVersionString) + L" · 64-bit 安装包";
 #else
-                std::wstring sub = L"SecureShardStorage v" + utf8_to_wide(kVersionString) + L" · 32-bit 安装包";
+                std::wstring sub = L"SecureShardStorage " + utf8_to_wide(kVersionString) + L" · 32-bit 安装包";
 #endif
                 RECT tr2{self->S(64), self->S(36), self->S(480), self->S(56)};
                 DrawTextW(hdc, sub.c_str(), -1, &tr2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);

@@ -60,6 +60,7 @@ enum class FlatBtnStyle {
     Secondary, // White background with crisp 1px dark/gray border & black text
     Danger,    // White background with crisp Red border & Red text
     Ghost,     // Subtle borderless / flat outline button
+    TextHover, // Borderless 75% black text with subtle light-gray hover background (About button only)
 };
 
 struct FlatButtonState {

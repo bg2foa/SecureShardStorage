@@ -24,7 +24,7 @@ namespace sss {
 
 void print_cli_help() {
     std::wcout
-        << L"SecureShardStorage (SSStorage) v" << utf8_to_wide(kVersionString) << L"\n"
+        << L"SecureShardStorage (SSStorage) " << utf8_to_wide(kVersionString) << L"\n"
         << L"Usage:\n"
         << L"  SSStorage.exe                              Launch GUI\n"
         << L"  SSStorage.exe split <paths...> [options]   Pack, compress, optional encrypt, AONT & RS split\n"

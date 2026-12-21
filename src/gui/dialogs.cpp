@@ -1,4 +1,5 @@
 #include "dialogs.hpp"
+#include "i18n.hpp"
 #include "theme.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -193,6 +194,7 @@ void draw_flat_button(const DRAWITEMSTRUCT& dis, const FlatButtonState& state, H
     COLORREF border = Palette::Border;
     COLORREF fg = Palette::Text;
 
+    bool draw_border = true;
     if (state.style == FlatBtnStyle::Primary) {
         bg = disabled ? RGB(180, 198, 245) : (state.hovered || state.pressed ? Palette::BlueHover : Palette::Blue);
         border = bg;
@@ -209,6 +211,12 @@ void draw_flat_button(const DRAWITEMSTRUCT& dis, const FlatButtonState& state, H
         bg = state.hovered ? Palette::SurfaceHover : Palette::Bg;
         border = state.hovered ? Palette::Dark : Palette::Border;
         fg = disabled ? Palette::Muted : Palette::Text;
+    } else if (state.style == FlatBtnStyle::TextHover) {
+        bg = disabled ? Palette::Bg
+                        : (state.pressed ? RGB(232, 232, 236)
+                                         : (state.hovered ? RGB(242, 242, 244) : Palette::Bg));
+        fg = disabled ? Palette::Muted : RGB(64, 64, 64); // 75% black + 25% white
+        draw_border = false;
     } else {
         // Secondary: crisp black-and-white flat bordered button
         bg = disabled ? Palette::Surface : (state.hovered || state.pressed ? Palette::SurfaceHover : Palette::Bg);
@@ -217,9 +225,11 @@ void draw_flat_button(const DRAWITEMSTRUCT& dis, const FlatButtonState& state, H
     }
 
     FillRectColor(hdc, rc, bg);
-    DrawBorderRect(hdc, rc, border, 1);
+    if (draw_border) {
+        DrawBorderRect(hdc, rc, border, 1);
+    }
 
-    if (dis.itemState & ODS_FOCUS) {
+    if (draw_border && (dis.itemState & ODS_FOCUS)) {
         RECT fr = rc;
         InflateRect(&fr, -3, -3);
         DrawBorderRect(hdc, fr, (state.style == FlatBtnStyle::Primary || state.style == FlatBtnStyle::Dark)
@@ -245,6 +255,7 @@ struct AboutDlgState {
     std::wstring title;
     std::wstring version;
     std::wstring arch;
+    ActiveLang lang = ActiveLang::Zh;
     HFONT font_ui = nullptr;
     HFONT font_title = nullptr;
     HBRUSH br_bg = nullptr;
@@ -295,7 +306,8 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             st->br_bg = CreateSolidBrush(Palette::Bg);
             st->br_footer = CreateSolidBrush(Palette::Surface);
 
-            HWND btn = CreateWindowExW(0, L"BUTTON", L"确定",
+            const auto& L10n = get_strings(st->lang);
+            HWND btn = CreateWindowExW(0, L"BUTTON", L10n.about_ok,
                                        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_DEFPUSHBUTTON,
                                        st->S(268), st->S(184), st->S(66), st->S(28),
                                        hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)),
@@ -337,10 +349,11 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 SelectObject(hdc, st->font_ui);
                 SetTextColor(hdc, Palette::Text);
                 const int tx = st->S(44);
+                const auto& L10n = get_strings(st->lang);
                 std::wstring lines[3] = {
-                    L"版本：v" + st->version,
-                    L"架构：" + st->arch,
-                    L"作者：@bg2foa",
+                    std::wstring(L10n.about_version_prefix) + st->version,
+                    std::wstring(L10n.about_arch_prefix) + st->arch,
+                    L10n.about_author,
                 };
                 for (int i = 0; i < 3; ++i) {
                     RECT lr{tx, st->S(78 + i * 26), rc.right - st->S(20), st->S(102 + i * 26)};
@@ -445,7 +458,8 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 } // namespace
 
-void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const std::wstring& arch) {
+void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const std::wstring& arch,
+                      ActiveLang lang) {
     ensure_com_initialized();
     HINSTANCE hinst = GetModuleHandleW(nullptr);
     const wchar_t* cls = L"SSStorageAboutDlgClass";
@@ -466,6 +480,7 @@ void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const 
     st.title = L"SSStorage";
     st.version = version;
     st.arch = arch;
+    st.lang = lang;
 
     RECT win_rc{0, 0, st.S(354), st.S(226)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
@@ -484,7 +499,8 @@ void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const 
         win_rc.top = wa.top + ((wa.bottom - wa.top) - h) / 2;
     }
 
-    HWND dlg = CreateWindowExW(WS_EX_DLGMODALFRAME, cls, L"关于 SSStorage", style,
+    const auto& L10n = get_strings(lang);
+    HWND dlg = CreateWindowExW(WS_EX_DLGMODALFRAME, cls, L10n.about_title, style,
                                win_rc.left, win_rc.top, w, h, owner, nullptr, hinst, &st);
     if (!dlg) return;
 

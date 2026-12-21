@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [English](README.en.md)
 
-[![Version](https://img.shields.io/badge/version-v0.2.2-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -180,7 +180,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
   - 密钥与数据物理分离：推荐启用「分片密钥文件」（如数据 `4 / 7` + 密钥 `2 / 3`），将数据分片与密钥分片分散存放在不同地点。
   - 超大文件分片（接近或超过 4 GB）：优先选择 `10 / 16` 或 `20 / 64` 等高 $K$ 方案以压缩单片体积，避免单分片超过 FAT32 文件系统的 4 GiB 单文件上限并降低重建内存峰值。
 - **恢复前提**：重建文件与重建密钥时，所选输出目录必须已存在（程序不会自动创建不存在的输出目录），重建过程会自动跳过损坏分片并校验内层数据完整性。
-- **版本兼容**：`v0.2.2` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` / `v0.2.0` / `v0.2.1` 生成的 `.sss` / `.ssskey` 文件完全兼容。
+- **版本兼容**：`0.3.0` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` 生成的 `.sss` / `.ssskey` 文件完全兼容。
 
 ---
 
