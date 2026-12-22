@@ -38,6 +38,60 @@ void remove_dir_if_empty(const std::wstring& dir) {
     RemoveDirectoryW(dir.c_str());
 }
 
+void remove_hkcu_prog_if_ours(const wchar_t* ext_key, const wchar_t* expected_prog) {
+    HKEY h = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, ext_key, 0, KEY_READ, &h) == ERROR_SUCCESS) {
+        wchar_t buf[128]{};
+        DWORD sz = sizeof(buf);
+        DWORD type = 0;
+        if (RegQueryValueExW(h, nullptr, nullptr, &type, reinterpret_cast<LPBYTE>(buf), &sz) == ERROR_SUCCESS &&
+            type == REG_SZ && _wcsicmp(buf, expected_prog) == 0) {
+            RegCloseKey(h);
+            RegDeleteTreeW(HKEY_CURRENT_USER, ext_key);
+            return;
+        }
+        RegCloseKey(h);
+    }
+}
+
+void cleanup_hkcu_context_menu_direct() {
+    const wchar_t* keys[] = {
+        L"Software\\Classes\\*\\shell\\SecureShardStorage",
+        L"Software\\Classes\\Directory\\shell\\SecureShardStorage",
+        L"Software\\Classes\\Directory\\Background\\shell\\SecureShardStorage",
+        L"Software\\Classes\\SystemFileAssociations\\.sss\\shell\\SecureShardStorage",
+        L"Software\\Classes\\SystemFileAssociations\\.ssskey\\shell\\SecureShardStorage",
+        L"Software\\Classes\\SystemFileAssociations\\.ssskey.*\\shell\\SecureShardStorage",
+        L"Software\\Classes\\SSStorage.Shard\\shell\\SecureShardStorage",
+        L"Software\\Classes\\SSStorage.Key\\shell\\SecureShardStorage",
+        L"Software\\Classes\\SecureShardStorage.Menu.File",
+        L"Software\\Classes\\SecureShardStorage.Menu.Bg",
+        L"Software\\Classes\\SecureShardStorage.Menu.Shard",
+        L"Software\\Classes\\SecureShardStorage.Menu.Key",
+        L"Software\\Classes\\SecureShardStorage.Menu.KeyShard",
+        L"Software\\Classes\\SecureShardStorage.UserMenu.File",
+        L"Software\\Classes\\SecureShardStorage.UserMenu.Bg",
+        L"Software\\Classes\\SecureShardStorage.UserMenu.Shard",
+        L"Software\\Classes\\SecureShardStorage.UserMenu.Key",
+        L"Software\\Classes\\SecureShardStorage.UserMenu.KeyShard",
+        L"Software\\Classes\\SSStorage.Shard",
+        L"Software\\Classes\\SSStorage.Key",
+        L"Software\\Classes\\Applications\\SSStorage.exe",
+    };
+    for (const wchar_t* k : keys) {
+        RegDeleteTreeW(HKEY_CURRENT_USER, k);
+    }
+    remove_hkcu_prog_if_ours(L"Software\\Classes\\.sss", L"SSStorage.Shard");
+    remove_hkcu_prog_if_ours(L"Software\\Classes\\.ssskey", L"SSStorage.Key");
+    HKEY hPref = nullptr;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\SecureShardStorage", 0, KEY_SET_VALUE, &hPref) == ERROR_SUCCESS) {
+        RegDeleteValueW(hPref, L"ShellLang");
+        RegDeleteValueW(hPref, L"ShellExe");
+        RegCloseKey(hPref);
+    }
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
+}
+
 void run_ssstorage_uninstall_shell(const std::wstring& install_dir) {
     std::wstring exe = (fs::path(install_dir) / L"SSStorage.exe").wstring();
     if (!fs::exists(exe)) return;
@@ -99,8 +153,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     std::wstring install_dir = get_install_dir();
     if (install_dir.empty()) return 1;
 
-    // 1. Uninstall global HKLM right-click context menu via SSStorage.exe
+    // 1. Uninstall global HKLM and per-user HKCU right-click context menus
     run_ssstorage_uninstall_shell(install_dir);
+    cleanup_hkcu_context_menu_direct();
 
     // 2. Remove Start Menu & Desktop shortcuts
     std::wstring prog_menu = get_known_folder(FOLDERID_CommonPrograms);

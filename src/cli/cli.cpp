@@ -33,7 +33,7 @@ void print_cli_help() {
         << L"  SSStorage.exe keygen [options]             Generate standalone .ssskey or .ssskey.* shards\n"
         << L"  SSStorage.exe key-restore <keyshard|dir>   Reconstruct standalone .ssskey from key shards\n"
 #ifndef SSS_PORTABLE
-        << L"  SSStorage.exe shell <install|uninstall|status>  Manage global HKLM right-click menu\n"
+        << L"  SSStorage.exe shell <install|uninstall|sync|status> [--user] [--lang <code>]  Manage context menu\n"
 #endif
         << L"\n"
         << L"split options:\n"
@@ -436,12 +436,43 @@ int run_key_restore(int argc, wchar_t** argv) {
 #ifndef SSS_PORTABLE
 int run_shell(int argc, wchar_t** argv) {
     if (argc < 3) {
-        std::wcerr << L"[ERROR] Usage: SSStorage.exe shell <install|uninstall|status>\n";
+        std::wcerr << L"[ERROR] Usage: SSStorage.exe shell <install|uninstall|sync|status> [--user] [--lang <code>]\n";
         return 2;
     }
     std::wstring sub = argv[2];
     if (sub == L"status") {
-        std::wcout << L"HKLM Context Menu: " << (is_context_menu_installed() ? L"INSTALLED" : L"NOT INSTALLED") << L"\n";
+        std::wstring lang = get_installed_context_menu_lang();
+        std::wcout << L"HKLM Context Menu: " << (is_context_menu_installed_hklm() ? L"INSTALLED" : L"NOT INSTALLED") << L"\n";
+        std::wcout << L"HKCU Context Menu: " << (is_context_menu_installed_hkcu() ? L"INSTALLED" : L"NOT INSTALLED") << L"\n";
+        std::wcout << L"Synced Language  : " << (lang.empty() ? L"(default)" : lang) << L"\n";
+        return 0;
+    }
+
+    bool user_only = false;
+    gui::ActiveLang lang = gui::resolve_lang(gui::load_lang_mode());
+    for (int i = 3; i < argc; ++i) {
+        std::wstring a = argv[i];
+        if (a == L"--user" || a == L"-u") {
+            user_only = true;
+        } else if (a == L"--lang" && i + 1 < argc) {
+            if (!gui::parse_lang_code(argv[++i], lang)) {
+                std::wcerr << L"[ERROR] Unknown language code: " << argv[i] << L"\n";
+                return 2;
+            }
+        } else {
+            std::wcerr << L"[ERROR] Unknown option: " << a << L"\n";
+            return 2;
+        }
+    }
+
+    std::wstring exe = get_module_exe_path();
+    if (sub == L"sync") {
+        Status st = install_context_menu_hkcu(exe, lang, !is_context_menu_installed_hklm());
+        if (!st) {
+            std::wcerr << L"[ERROR] " << utf8_to_wide(st.message) << L"\n";
+            return 1;
+        }
+        std::wcout << L"HKCU context menu synced (" << gui::lang_to_code(lang) << L") successfully.\n";
         return 0;
     }
 
@@ -451,13 +482,30 @@ int run_shell(int argc, wchar_t** argv) {
         return 2;
     }
 
-    Status st = install ? install_context_menu_hklm(get_module_exe_path())
-                        : uninstall_context_menu_hklm();
+    Status st;
+    if (user_only) {
+        st = install ? install_context_menu_hkcu(exe, lang, true)
+                     : uninstall_context_menu_hkcu();
+    } else {
+        if (install) {
+            st = install_context_menu_hklm(exe, lang);
+            if (st && is_same_user_as_shell_user()) {
+                install_context_menu_hkcu(exe, lang, false);
+            }
+        } else {
+            st = uninstall_context_menu_hklm();
+            if (st && is_same_user_as_shell_user()) {
+                uninstall_context_menu_hkcu();
+            }
+        }
+    }
     if (!st) {
         std::wcerr << L"[ERROR] " << utf8_to_wide(st.message) << L"\n";
         return 1;
     }
-    std::wcout << L"HKLM context menu " << (install ? L"installed" : L"uninstalled") << L" successfully.\n";
+    std::wcout << (user_only ? L"HKCU" : L"HKLM+HKCU") << L" context menu "
+               << (install ? L"installed" : L"uninstalled") << L" successfully ("
+               << gui::lang_to_code(lang) << L").\n";
     return 0;
 }
 #endif

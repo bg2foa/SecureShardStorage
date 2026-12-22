@@ -1,5 +1,7 @@
 #include "../core/compress.hpp"
 #include "../core/types.hpp"
+#include "../gui/i18n.hpp"
+#include "../shell/context_menu.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -379,7 +381,7 @@ bool perform_install(const std::wstring& install_dir, bool add_context_menu,
     }
 
     if (add_context_menu) {
-        if (on_status) on_status(L"正在为所有用户注册 Windows 右键菜单 (HKLM)...", 85);
+        if (on_status) on_status(L"正在注册 Windows 右键菜单...", 85);
         SHELLEXECUTEINFOW sei{};
         sei.cbSize = sizeof(sei);
         sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
@@ -389,7 +391,13 @@ bool perform_install(const std::wstring& install_dir, bool add_context_menu,
         sei.nShow = SW_HIDE;
         if (ShellExecuteExW(&sei) && sei.hProcess) {
             WaitForSingleObject(sei.hProcess, 15000);
+            DWORD exit_code = 1;
+            GetExitCodeProcess(sei.hProcess, &exit_code);
             CloseHandle(sei.hProcess);
+            if (exit_code == 0 && is_same_user_as_shell_user()) {
+                gui::ActiveLang lang = gui::resolve_lang(gui::load_lang_mode());
+                sync_user_context_menu_if_installed(exe, lang, true);
+            }
         }
     }
 
@@ -718,7 +726,7 @@ struct SetupUi {
                 mk(0, L"BUTTON", L"浏览...", BS_OWNERDRAW | WS_TABSTOP, 412, 102, 82, 26, 102);
 
                 mk(0, L"STATIC", L"附加选项", SS_LEFT, 26, 146, 200, 22, -2);
-                self->h_chk_shell  = mk(0, L"BUTTON", L"为所有用户添加到 Windows 右键菜单 (HKLM)",
+                self->h_chk_shell  = mk(0, L"BUTTON", L"添加到 Windows 右键菜单 (随界面语言自动同步)",
                                         BS_AUTOCHECKBOX | WS_TABSTOP, 26, 172, 460, 24, 103);
                 self->h_chk_start  = mk(0, L"BUTTON", L"创建开始菜单快捷方式",
                                         BS_AUTOCHECKBOX | WS_TABSTOP, 26, 200, 460, 24, 104);

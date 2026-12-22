@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.3.2-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - Automatically groups sibling `*.sss` shards by their 128-bit Archive UUID, supports multiple coexisting archive sets and cross-folder selection, skips corrupted shards, and verifies SHA-256 integrity
   - Strict Zip-Slip path-traversal protection during TAR extraction plus authenticated inner TAR SHA-256 verification
 - **Dual Distribution (Native x64 & x86 Static Builds)**:
-  - **Installer (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: Installs to `C:\Program Files\SecureShardStorage` (`Program Files (x86)` on 32-bit), exits automatically when installation completes, registers the global HKLM cascading right-click menu **`SecureShardStorage -> 开始创建分片`** (files, folders & folder background open the main window and populate the input list; `.sss`, `.ssskey`, and `.ssskey.*` additionally support double-click open and verify/restore actions), and includes a standard Windows uninstaller
+  - **Installer (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: Installs to `C:\Program Files\SecureShardStorage` (`Program Files (x86)` on 32-bit), exits automatically when installation completes, registers the Windows cascading right-click menu **`SecureShardStorage`** (files, folders & folder background open the main window and populate the input list; `.sss`, `.ssskey`, and `.ssskey.*` additionally support double-click open and verify/restore actions), **silently syncs all 10 right-click menu languages via `HKCU\Software\Classes\...` without UAC prompts** when switching UI language in the installed app (and refreshes Explorer automatically), and includes a standard Windows uninstaller that cleans both HKLM and HKCU registry entries
   - **Portable (`SSStorage-x64.exe` / `SSStorage-x86.exe`)**: Single-file standalone binaries with architecture-tagged filenames and context-menu registration disabled
 - **Minimalist Flat GUI, 10 Languages & Full CLI**: Clean monochrome Win32 interface (2:3 portrait layout, drag-and-drop support, live switching across 10 languages: Follow System, Simplified Chinese, Traditional Chinese, English, French, German, Japanese, Korean, Portuguese, Russian, and Spanish) alongside `split`, `restore`, `verify`, `keygen`, and `key-restore` CLI subcommands
 
@@ -103,7 +103,7 @@ SecureShardStorage/
 │   ├── core/                 # Core engine (compress, crypto, gf256, shard, format, pipeline)
 │   ├── gui/                  # Flat monochrome Win32 UI (app, dialogs, i18n, theme)
 │   ├── cli/                  # CLI subcommands (split, restore, verify, keygen, key-restore)
-│   ├── shell/                # Global HKLM Explorer context menu (installer edition only)
+│   ├── shell/                # HKLM/HKCU context menu registration & 10-language sync (installer edition only)
 │   ├── setup/                # Self-extracting installer & uninstaller (setup, uninstall)
 │   ├── tools/                # LZMS package builder helper (pack_payload)
 │   └── res/                  # Icon, manifests, and Windows resource scripts
@@ -169,6 +169,12 @@ SSStorage.exe verify "D:\out"
 # 4. Standalone key generation and key shard reconstruction
 SSStorage.exe keygen --shards-dir "D:\keys" --label backup --kk 3 --nk 5
 SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
+
+# 5. Context menu management & language sync (installer edition; --user targets HKCU without admin)
+SSStorage.exe shell status
+SSStorage.exe shell sync --lang ja-JP
+SSStorage.exe shell install --user --lang en-US
+SSStorage.exe shell uninstall --user
 ```
 
 ---
@@ -180,7 +186,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
   - Physical separation of data and keys: Use Sharded Key Files (e.g., `4 / 7` data shards + `2 / 3` key shards) stored across separate locations.
   - Very large files (> 4 GB): Prefer higher-$K$ presets such as `10 / 16` or `20 / 64` to keep each individual shard under FAT32's 4 GiB single-file limit and reduce peak restore RAM.
 - **Restore Prerequisite**: The selected output folder must already exist before restoring files or keys (SSStorage will not auto-create missing output directories). Corrupted shards are skipped automatically as long as at least $K$ intact shards remain.
-- **Backward Compatibility**: `0.3.2` keeps binary format version `kFormatVersion = 1` and is fully compatible with `*.sss` and `*.ssskey` files created in `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, and `0.3.1`.
+- **Backward Compatibility**: `0.4.0` keeps binary format version `kFormatVersion = 1` and is fully compatible with `*.sss` and `*.ssskey` files created in `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1`, and `0.3.2`.
 
 ---
 

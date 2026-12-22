@@ -6,6 +6,9 @@
 #include "../core/compress.hpp"
 #include "../core/format.hpp"
 #include "../core/pipeline.hpp"
+#ifndef SSS_PORTABLE
+#include "../shell/context_menu.hpp"
+#endif
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -1201,6 +1204,14 @@ private:
         }
     }
 
+    void sync_shell_context_menu(bool force) {
+#ifndef SSS_PORTABLE
+        sync_user_context_menu_if_installed(get_module_exe_path(), active_lang_, force);
+#else
+        (void)force;
+#endif
+    }
+
     void apply_language() {
         active_lang_ = resolve_lang(lang_mode_);
         const wchar_t* wanted_face = ui_font_family_for_lang(active_lang_);
@@ -1363,6 +1374,7 @@ private:
             lang_mode_ = LangMode::System;
             save_lang_mode(lang_mode_);
             apply_language();
+            sync_shell_context_menu(true);
             return;
         }
         for (const auto& e : kEntries) {
@@ -1370,6 +1382,7 @@ private:
                 lang_mode_ = e.mode;
                 save_lang_mode(lang_mode_);
                 apply_language();
+                sync_shell_context_menu(true);
                 return;
             }
         }
@@ -1472,6 +1485,7 @@ private:
         build_keyrestore_page();
 
         apply_language();
+        sync_shell_context_menu(false);
         switch_tab(launch_args_.tab);
         update_split_dynamic_ui();
     }

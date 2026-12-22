@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.3.2-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - Agrupa automaticamente fragmentos `*.sss` vizinhos pelo Archive UUID de 128 bits, suporta múltiplos grupos e seleção entre pastas, ignora automaticamente fragmentos corrompidos e verifica integridade SHA-256
   - Proteção estrita contra travessia de caminho Zip-Slip na extração TAR e verificação SHA-256 interna autenticada
 - **Distribuição dupla (compilação estática nativa x64 e x86)**:
-  - **Instalador (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: instala em `C:\Program Files\SecureShardStorage` (`Program Files (x86)` em 32 bits), encerra automaticamente ao concluir a instalação, registra o menu de contexto global HKLM **`SecureShardStorage -> 开始创建分片`** (abre a janela principal e adiciona os itens à lista; `.sss`, `.ssskey` e `.ssskey.*` também suportam clique duplo e ações diretas) e inclui desinstalador padrão
+  - **Instalador (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: instala em `C:\Program Files\SecureShardStorage` (`Program Files (x86)` em 32 bits), encerra automaticamente ao concluir a instalação, registra o menu de contexto em cascata do Windows **`SecureShardStorage`** (abre a janela principal e adiciona os itens à lista; `.sss`, `.ssskey` e `.ssskey.*` também suportam clique duplo e ações diretas), **sincroniza silenciosamente os 10 idiomas do menu de contexto via `HKCU\Software\Classes\...` sem prompt de UAC** ao trocar o idioma no aplicativo instalado (com atualização imediata do Explorador) e inclui desinstalador padrão que limpa HKLM e HKCU
   - **Portátil (`SSStorage-x64.exe` / `SSStorage-x86.exe`)**: executáveis independentes de arquivo único com identificação de arquitetura no nome e sem registro de menu de contexto
 - **GUI plana minimalista, 10 idiomas e CLI completa**: interface monocromática Win32 (proporção retrato 2:3, suporte a arrastar e soltar, troca em tempo real entre Idioma do sistema, 简体中文, 繁體中文, English, Français, Deutsch, 日本語, 한국어, Português, Русский e Español) além dos subcomandos `split` / `restore` / `verify` / `keygen` / `key-restore`
 
@@ -105,7 +105,7 @@ SecureShardStorage/
 │   ├── core/                 # Núcleo e formatos (compress / crypto / gf256 / shard / format / pipeline)
 │   ├── gui/                  # Interface plana Win32 (app / dialogs / i18n / theme)
 │   ├── cli/                  # Subcomandos CLI (split / restore / verify / keygen / key-restore)
-│   ├── shell/                # Menu de contexto global HKLM (somente instalador)
+│   ├── shell/                # Menu de contexto HKLM/HKCU e sincronização em 10 idiomas (somente instalador)
 │   ├── setup/                # Instalador autoextraível e desinstalador (setup / uninstall)
 │   ├── tools/                # Empacotador de carga útil (pack_payload)
 │   └── res/                  # Ícone, manifestos e recursos de versão (.rc)
@@ -171,6 +171,12 @@ SSStorage.exe verify "D:\out"
 # 4. Geração autônoma de chaves e reconstrução a partir de fragmentos
 SSStorage.exe keygen --shards-dir "D:\keys" --label backup --kk 3 --nk 5
 SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
+
+# 5. Gerenciamento do menu de contexto e sincronização de idioma (edição instalada; --user só HKCU sem admin)
+SSStorage.exe shell status
+SSStorage.exe shell sync --lang ja-JP
+SSStorage.exe shell install --user --lang en-US
+SSStorage.exe shell uninstall --user
 ```
 
 ---
@@ -182,7 +188,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
   - Separação física entre dados e chaves: use chaves fragmentadas (por ex., dados `4 / 7` + chave `2 / 3`) armazenadas em locais distintos.
   - Arquivos muito grandes (> 4 GB): prefira `10 / 16` ou `20 / 64` para manter cada fragmento abaixo do limite de 4 GiB do FAT32 e reduzir o pico de RAM na restauração.
 - **Pré-requisito de restauração**: a pasta de saída escolhida deve existir previamente (o SSStorage não cria pastas ausentes automaticamente). Fragmentos corrompidos são ignorados automaticamente enquanto restarem ao menos $K$ válidos.
-- **Compatibilidade de versões**: a `0.3.2` mantém a versão de formato `kFormatVersion = 1` e é totalmente compatível com arquivos `.sss` e `.ssskey` criados nas versões `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0` e `0.3.1`.
+- **Compatibilidade de versões**: a `0.4.0` mantém a versão de formato `kFormatVersion = 1` e é totalmente compatível com arquivos `.sss` e `.ssskey` criados nas versões `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1` e `0.3.2`.
 
 ---
 

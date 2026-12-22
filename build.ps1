@@ -123,10 +123,10 @@ function Build-Arch {
     }
 
     # Final single-file installer: SSStorage-Setup-<arch>.exe
-    & $Cxx @CommonFlags @CommonDefs -Isrc src\setup\setup.cpp src\core\compress.cpp `
+    & $Cxx @CommonFlags @CommonDefs -Isrc src\setup\setup.cpp src\core\compress.cpp src\gui\i18n.cpp src\shell\context_menu.cpp `
         "$OutDir\setup_res.o" `
         -o "$OutDir\SSStorage-Setup-$Arch.exe" -municode -mwindows -static -s "-Wl,--gc-sections" `
-        -lshell32 -lole32 -luuid -lcomctl32 -luxtheme
+        -lshell32 -lole32 -luuid -lcomctl32 -luxtheme -lgdi32 -ladvapi32
     if ($LASTEXITCODE -ne 0) { throw "$Arch SSStorage-Setup-$Arch.exe build failed." }
 
     Remove-Item -Force -ErrorAction SilentlyContinue `

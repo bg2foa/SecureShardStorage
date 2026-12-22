@@ -54,9 +54,18 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     // 1. Silent elevated HKLM shell registration/unregistration helper
     if (argc >= 3 && std::wstring(argv[1]) == L"--shell-elevated") {
         std::wstring action = argv[2];
-        sss::Status st = (action == L"install")
-            ? sss::install_context_menu_hklm(sss::get_module_exe_path())
-            : sss::uninstall_context_menu_hklm();
+        sss::Status st;
+        if (action == L"install") {
+            sss::gui::ActiveLang lang = sss::gui::resolve_lang(sss::gui::load_lang_mode());
+            for (int i = 3; i + 1 < argc; ++i) {
+                if (std::wstring(argv[i]) == L"--lang") {
+                    sss::gui::parse_lang_code(argv[i + 1], lang);
+                }
+            }
+            st = sss::install_context_menu_hklm(sss::get_module_exe_path(), lang);
+        } else {
+            st = sss::uninstall_context_menu_hklm();
+        }
         exit_code = st.ok() ? 0 : 1;
         LocalFree(argv);
         return exit_code;

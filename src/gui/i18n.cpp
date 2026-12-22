@@ -2702,6 +2702,186 @@ constexpr LangStrings kKoStrings = {
     L"archive",
 };
 
+constexpr ContextMenuStrings kCtxZhCN = {
+    ActiveLang::ZhCN,
+    L"SecureShardStorage",
+    L"开始创建分片",
+    L"SSStorage 分片文件",
+    L"打开并重建分片",
+    L"重建分片 (自动检索本目录)...",
+    L"校验本目录分片完整性",
+    L"重建分片到指定目录 (GUI)...",
+    L"SSStorage 密钥文件",
+    L"使用此密钥重建分片",
+    L"使用此密钥重建分片...",
+    L"打开重建文件页签...",
+    L"重建密钥 (自动检索本目录)...",
+    L"校验本目录密钥分片完整性",
+    L"使用本目录密钥分片重建文件...",
+};
+
+constexpr ContextMenuStrings kCtxZhTW = {
+    ActiveLang::ZhTW,
+    L"SecureShardStorage",
+    L"建立分片",
+    L"SSStorage 分片檔案",
+    L"開啟並重建分片",
+    L"重建分片 (自動搜尋本目錄)...",
+    L"驗證本目錄分片完整性",
+    L"重建分片至指定目錄 (GUI)...",
+    L"SSStorage 金鑰檔案",
+    L"使用此金鑰重建分片",
+    L"使用此金鑰重建分片...",
+    L"開啟重建檔案頁籤...",
+    L"重建金鑰 (自動搜尋本目錄)...",
+    L"驗證本目錄金鑰分片完整性",
+    L"使用本目錄金鑰分片重建檔案...",
+};
+
+constexpr ContextMenuStrings kCtxEnUS = {
+    ActiveLang::EnUS,
+    L"SecureShardStorage",
+    L"Create Shards",
+    L"SSStorage Shard File",
+    L"Open and Restore Shards",
+    L"Restore Shards (Auto-Discover Folder)...",
+    L"Verify Folder Shard Integrity",
+    L"Restore Shards to Folder (GUI)...",
+    L"SSStorage Key File",
+    L"Restore Shards with This Key",
+    L"Restore Shards with This Key...",
+    L"Open Restore Files Tab...",
+    L"Restore Key (Auto-Discover Folder)...",
+    L"Verify Folder Key Shard Integrity",
+    L"Restore Files Using Key Shards in Folder...",
+};
+
+constexpr ContextMenuStrings kCtxRuRU = {
+    ActiveLang::RuRU,
+    L"SecureShardStorage",
+    L"Создать осколки",
+    L"Файл осколков SSStorage",
+    L"Открыть и восстановить",
+    L"Восстановить осколки (автопоиск папки)...",
+    L"Проверить целостность осколков в папке",
+    L"Восстановить осколки в папку (GUI)...",
+    L"Файл ключа SSStorage",
+    L"Восстановить осколки этим ключом",
+    L"Восстановить осколки этим ключом...",
+    L"Открыть вкладку восстановления...",
+    L"Восстановить ключ (автопоиск папки)...",
+    L"Проверить целостность осколков ключа",
+    L"Восстановить файлы с осколками ключа в папке...",
+};
+
+constexpr ContextMenuStrings kCtxEsES = {
+    ActiveLang::EsES,
+    L"SecureShardStorage",
+    L"Crear fragmentos",
+    L"Archivo de fragmentos SSStorage",
+    L"Abrir y restaurar fragmentos",
+    L"Restaurar fragmentos (búsqueda automática)...",
+    L"Verificar integridad de fragmentos",
+    L"Restaurar fragmentos en carpeta (GUI)...",
+    L"Archivo de clave SSStorage",
+    L"Restaurar fragmentos con esta clave",
+    L"Restaurar fragmentos con esta clave...",
+    L"Abrir pestaña Restaurar...",
+    L"Restaurar clave (búsqueda automática)...",
+    L"Verificar integridad de fragmentos de clave",
+    L"Restaurar archivos con fragmentos de clave...",
+};
+
+constexpr ContextMenuStrings kCtxPtBR = {
+    ActiveLang::PtBR,
+    L"SecureShardStorage",
+    L"Criar fragmentos",
+    L"Arquivo de fragmentos SSStorage",
+    L"Abrir e restaurar fragmentos",
+    L"Restaurar fragmentos (busca automática)...",
+    L"Verificar integridade dos fragmentos",
+    L"Restaurar fragmentos em pasta (GUI)...",
+    L"Arquivo de chave SSStorage",
+    L"Restaurar fragmentos com esta chave",
+    L"Restaurar fragmentos com esta chave...",
+    L"Abrir aba Restaurar...",
+    L"Restaurar chave (busca automática)...",
+    L"Verificar integridade dos fragmentos de chave",
+    L"Restaurar arquivos com fragmentos de chave...",
+};
+
+constexpr ContextMenuStrings kCtxFrFR = {
+    ActiveLang::FrFR,
+    L"SecureShardStorage",
+    L"Créer des fragments",
+    L"Fichier de fragments SSStorage",
+    L"Ouvrir et restaurer les fragments",
+    L"Restaurer les fragments (recherche auto)...",
+    L"Vérifier l'intégrité des fragments du dossier",
+    L"Restaurer les fragments vers un dossier (GUI)...",
+    L"Fichier de clé SSStorage",
+    L"Restaurer les fragments avec cette clé",
+    L"Restaurer les fragments avec cette clé...",
+    L"Ouvrir l'onglet Restaurer...",
+    L"Restaurer la clé (recherche auto)...",
+    L"Vérifier l'intégrité des fragments de clé",
+    L"Restaurer les fichiers avec les fragments de clé...",
+};
+
+constexpr ContextMenuStrings kCtxDeDE = {
+    ActiveLang::DeDE,
+    L"SecureShardStorage",
+    L"Shards erstellen",
+    L"SSStorage-Shard-Datei",
+    L"Shards öffnen und wiederherstellen",
+    L"Shards wiederherstellen (Ordner durchsuchen)...",
+    L"Shard-Integrität im Ordner prüfen",
+    L"Shards in Ordner wiederherstellen (GUI)...",
+    L"SSStorage-Schlüsseldatei",
+    L"Shards mit diesem Schlüssel wiederherstellen",
+    L"Shards mit diesem Schlüssel wiederherstellen...",
+    L"Tab Wiederherstellen öffnen...",
+    L"Schlüssel wiederherstellen (Ordner durchsuchen)...",
+    L"Schlüssel-Shard-Integrität im Ordner prüfen",
+    L"Dateien mit Schlüssel-Shards im Ordner wiederherstellen...",
+};
+
+constexpr ContextMenuStrings kCtxJaJP = {
+    ActiveLang::JaJP,
+    L"SecureShardStorage",
+    L"シャードを作成",
+    L"SSStorage シャードファイル",
+    L"開いてシャードを復元",
+    L"シャードを復元（フォルダー内を自動検索）...",
+    L"このフォルダーのシャード整合性を検証",
+    L"出力先を指定してシャードを復元 (GUI)...",
+    L"SSStorage 鍵ファイル",
+    L"この鍵でシャードを復元",
+    L"この鍵でシャードを復元...",
+    L"ファイル復元タブを開く...",
+    L"鍵を復元（フォルダー内を自動検索）...",
+    L"このフォルダーの鍵シャード整合性を検証",
+    L"このフォルダーの鍵シャードでファイルを復元...",
+};
+
+constexpr ContextMenuStrings kCtxKoKR = {
+    ActiveLang::KoKR,
+    L"SecureShardStorage",
+    L"샤드 만들기",
+    L"SSStorage 샤드 파일",
+    L"열어서 샤드 복원",
+    L"샤드 복원 (현재 폴더 자동 검색)...",
+    L"현재 폴더 샤드 무결성 검증",
+    L"지정 폴더로 샤드 복원 (GUI)...",
+    L"SSStorage 키 파일",
+    L"이 키로 샤드 복원",
+    L"이 키로 샤드 복원...",
+    L"파일 복원 탭 열기...",
+    L"키 복원 (현재 폴더 자동 검색)...",
+    L"현재 폴더 키 샤드 무결성 검증",
+    L"현재 폴더 키 샤드로 파일 복원...",
+};
+
 constexpr const wchar_t* kRegPrefsKey = L"Software\\SecureShardStorage";
 constexpr const wchar_t* kRegLangVal  = L"Language";
 
@@ -2857,6 +3037,82 @@ const LangStrings& get_strings(ActiveLang lang) {
         case ActiveLang::KoKR: return kKoStrings;
     }
     return kZhStrings;
+}
+
+const ContextMenuStrings& get_context_menu_strings(ActiveLang lang) {
+    switch (lang) {
+        case ActiveLang::ZhCN: return kCtxZhCN;
+        case ActiveLang::ZhTW: return kCtxZhTW;
+        case ActiveLang::EnUS: return kCtxEnUS;
+        case ActiveLang::RuRU: return kCtxRuRU;
+        case ActiveLang::EsES: return kCtxEsES;
+        case ActiveLang::PtBR: return kCtxPtBR;
+        case ActiveLang::FrFR: return kCtxFrFR;
+        case ActiveLang::DeDE: return kCtxDeDE;
+        case ActiveLang::JaJP: return kCtxJaJP;
+        case ActiveLang::KoKR: return kCtxKoKR;
+    }
+    return kCtxZhCN;
+}
+
+const wchar_t* lang_to_code(ActiveLang lang) {
+    switch (lang) {
+        case ActiveLang::ZhCN: return L"zh-CN";
+        case ActiveLang::ZhTW: return L"zh-TW";
+        case ActiveLang::EnUS: return L"en-US";
+        case ActiveLang::RuRU: return L"ru-RU";
+        case ActiveLang::EsES: return L"es-ES";
+        case ActiveLang::PtBR: return L"pt-BR";
+        case ActiveLang::FrFR: return L"fr-FR";
+        case ActiveLang::DeDE: return L"de-DE";
+        case ActiveLang::JaJP: return L"ja-JP";
+        case ActiveLang::KoKR: return L"ko-KR";
+    }
+    return L"zh-CN";
+}
+
+bool parse_lang_code(const std::wstring& code, ActiveLang& out) {
+    if (_wcsicmp(code.c_str(), L"zh-CN") == 0 || _wcsicmp(code.c_str(), L"zh") == 0) {
+        out = ActiveLang::ZhCN;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"zh-TW") == 0 || _wcsicmp(code.c_str(), L"zh-HK") == 0 || _wcsicmp(code.c_str(), L"zh-MO") == 0) {
+        out = ActiveLang::ZhTW;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"en-US") == 0 || _wcsicmp(code.c_str(), L"en") == 0) {
+        out = ActiveLang::EnUS;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"ru-RU") == 0 || _wcsicmp(code.c_str(), L"ru") == 0) {
+        out = ActiveLang::RuRU;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"es-ES") == 0 || _wcsicmp(code.c_str(), L"es") == 0) {
+        out = ActiveLang::EsES;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"pt-BR") == 0 || _wcsicmp(code.c_str(), L"pt-PT") == 0 || _wcsicmp(code.c_str(), L"pt") == 0) {
+        out = ActiveLang::PtBR;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"fr-FR") == 0 || _wcsicmp(code.c_str(), L"fr") == 0) {
+        out = ActiveLang::FrFR;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"de-DE") == 0 || _wcsicmp(code.c_str(), L"de") == 0) {
+        out = ActiveLang::DeDE;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"ja-JP") == 0 || _wcsicmp(code.c_str(), L"ja") == 0) {
+        out = ActiveLang::JaJP;
+        return true;
+    }
+    if (_wcsicmp(code.c_str(), L"ko-KR") == 0 || _wcsicmp(code.c_str(), L"ko") == 0) {
+        out = ActiveLang::KoKR;
+        return true;
+    }
+    return false;
 }
 
 const wchar_t* ui_font_family_for_lang(ActiveLang lang) {

@@ -271,10 +271,32 @@ struct LangStrings {
     const wchar_t* grp_archive_fallback;
 };
 
+struct ContextMenuStrings {
+    ActiveLang lang = ActiveLang::ZhCN;
+
+    const wchar_t* menu_brand;
+    const wchar_t* menu_split;
+    const wchar_t* shard_type;
+    const wchar_t* shard_open;
+    const wchar_t* shard_restore;
+    const wchar_t* shard_verify;
+    const wchar_t* shard_restore_gui;
+    const wchar_t* key_type;
+    const wchar_t* key_open;
+    const wchar_t* key_use;
+    const wchar_t* key_open_restore_tab;
+    const wchar_t* keyshard_restore_key;
+    const wchar_t* keyshard_verify;
+    const wchar_t* keyshard_restore_files;
+};
+
 LangMode load_lang_mode();
 void save_lang_mode(LangMode mode);
 ActiveLang resolve_lang(LangMode mode);
 const LangStrings& get_strings(ActiveLang lang);
+const ContextMenuStrings& get_context_menu_strings(ActiveLang lang);
+const wchar_t* lang_to_code(ActiveLang lang);
+bool parse_lang_code(const std::wstring& code, ActiveLang& out);
 const wchar_t* ui_font_family_for_lang(ActiveLang lang);
 
 } // namespace sss::gui

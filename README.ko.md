@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.3.2-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - 같은 폴더의 `*.sss` 샤드를 128비트 Archive UUID 기준으로 자동 그룹화하며, 다중 그룹 공존·폴더 간 선택·손상 샤드 자동 건너뛰기·SHA-256 무결성 검증 지원
   - TAR 추출 시 Zip-Slip 경로 탐색 차단 및 인증된 내부 SHA-256 검증 내장
 - **두 가지 배포 형태(네이티브 정적 빌드 x64 / x86)**:
-  - **설치 버전(`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: 기본 `C:\Program Files\SecureShardStorage`(32비트는 `Program Files (x86)`)에 설치 후 자동 종료되며 전역 HKLM 우클릭 메뉴 **`SecureShardStorage -> 开始创建分片`** 등록(파일·폴더·폴더 배경에서 메인 창 실행 후 목록에 추가, `.sss` / `.ssskey` / `.ssskey.*`는 더블클릭 열기 및 검증/복원 바로가기 지원) 및 표준 제거 프로그램 포함
+  - **설치 버전(`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: 기본 `C:\Program Files\SecureShardStorage`(32비트는 `Program Files (x86)`)에 설치 후 자동 종료되며 Windows 계층형 우클릭 메뉴 **`SecureShardStorage`** 등록(파일·폴더·폴더 배경에서 메인 창 실행 후 목록에 추가, `.sss` / `.ssskey` / `.ssskey.*`는 더블클릭 열기 및 검증/복원 바로가기 지원), **설치 버전에서 UI 언어 변경 시 `HKCU\Software\Classes\...`를 통해 UAC 승인 없이 우클릭 메뉴 10개 언어를 자동 동기화하고 탐색기를 즉시 갱신**하며, 표준 제거 프로그램(HKLM 및 HKCU 동시 정리) 포함
   - **포터블 버전(`SSStorage-x64.exe` / `SSStorage-x86.exe`)**: 아키텍처 표시가 포함된 단일 실행 파일(우클릭 메뉴 등록 없음)
 - **미니멀 플랫 GUI, 10개 언어 및 완전한 CLI**: 흑백 중심에 블루/레드 포인트를 준 2:3 세로 Win32 인터페이스(드래그 앤 드롭 지원, 시스템 설정 및 10개 언어 실시간 전환)와 `split` / `restore` / `verify` / `keygen` / `key-restore` 하위 명령 내장
 
@@ -105,7 +105,7 @@ SecureShardStorage/
 │   ├── core/                 # 핵심 엔진 (compress / crypto / gf256 / shard / format / pipeline)
 │   ├── gui/                  # 플랫 Win32 UI (app / dialogs / i18n / theme)
 │   ├── cli/                  # CLI 하위 명령 (split / restore / verify / keygen / key-restore)
-│   ├── shell/                # 전역 HKLM 우클릭 메뉴 (설치 버전 전용)
+│   ├── shell/                # HKLM/HKCU 우클릭 메뉴 등록 및 10개 언어 자동 동기화 (설치 버전 전용)
 │   ├── setup/                # 자체 압축 설치 프로그램 및 제거 프로그램 (setup / uninstall)
 │   ├── tools/                # 설치 패키지 압축 도구 (pack_payload)
 │   └── res/                  # 아이콘, 매니페스트 및 버전 리소스 (.rc)
@@ -171,6 +171,12 @@ SSStorage.exe verify "D:\out"
 # 4. 독립 키 생성 및 키 샤드로부터 키 복원
 SSStorage.exe keygen --shards-dir "D:\keys" --label backup --kk 3 --nk 5
 SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
+
+# 5. 우클릭 메뉴 관리 및 언어 동기화 (설치 버전 전용, --user는 관리자 권한 없는 HKCU 작업)
+SSStorage.exe shell status
+SSStorage.exe shell sync --lang ja-JP
+SSStorage.exe shell install --user --lang en-US
+SSStorage.exe shell uninstall --user
 ```
 
 ---
@@ -182,7 +188,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
   - 데이터와 키의 물리적 분리: 분할 키 파일(예: 데이터 `4 / 7` + 키 `2 / 3`)을 사용해 서로 다른 장소에 보관하세요.
   - 초대용량 파일(4 GB 이상): `10 / 16` 또는 `20 / 64`처럼 높은 $K$를 선택해 FAT32 4 GiB 제한을 피하고 복원 시 메모리 사용량을 줄이세요.
 - **복원 전제 조건**: 선택한 출력 폴더가 미리 존재해야 합니다(없는 폴더를 자동 생성하지 않음). 손상된 샤드는 유효 샤드가 $K$개 이상 남아 있는 한 자동으로 건너뜁니다.
-- **버전 호환성**: `0.3.2`는 바이너리 형식 `kFormatVersion = 1`을 유지하므로 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1`에서 생성한 `.sss` 및 `.ssskey` 파일과 완전히 호환됩니다.
+- **버전 호환성**: `0.4.0`는 바이너리 형식 `kFormatVersion = 1`을 유지하므로 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` / `0.3.2`에서 생성한 `.sss` 및 `.ssskey` 파일과 완전히 호환됩니다.
 
 ---
 
