@@ -248,6 +248,9 @@ void draw_flat_button(const DRAWITEMSTRUCT& dis, const FlatButtonState& state, H
 
 namespace {
 
+constexpr const wchar_t* kAboutRepoText = L"bg2foa/SecureShardStorage";
+constexpr const wchar_t* kAboutRepoUrl  = L"https://github.com/bg2foa/SecureShardStorage";
+
 struct AboutDlgState {
     HINSTANCE hinst = nullptr;
     HICON icon_app = nullptr;
@@ -257,10 +260,13 @@ struct AboutDlgState {
     std::wstring arch;
     ActiveLang lang = ActiveLang::ZhCN;
     HFONT font_ui = nullptr;
+    HFONT font_link = nullptr;
     HFONT font_title = nullptr;
     HBRUSH br_bg = nullptr;
     HBRUSH br_footer = nullptr;
+    RECT link_rect{};
     bool btn_hover = false;
+    bool link_hover = false;
     bool tracking_mouse = false;
     bool done = false;
     int client_w = 354;
@@ -298,12 +304,16 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             st->dpi = GetDpiForWindow(hwnd);
             if (!st->dpi) st->dpi = 96;
             st->icon_app = LoadIconW(st->hinst, MAKEINTRESOURCEW(101));
+            const wchar_t* ui_face = ui_font_family_for_lang(st->lang);
             st->font_ui = CreateFontW(-st->S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                      CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                                      CLEARTYPE_QUALITY, DEFAULT_PITCH, ui_face);
+            st->font_link = CreateFontW(-st->S(13), 0, 0, 0, FW_NORMAL, FALSE, TRUE, FALSE,
+                                        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                        CLEARTYPE_QUALITY, DEFAULT_PITCH, ui_face);
             st->font_title = CreateFontW(-st->S(21), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                          DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                         CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                                         CLEARTYPE_QUALITY, DEFAULT_PITCH, ui_face);
             st->br_bg = CreateSolidBrush(Palette::Bg);
             st->br_footer = CreateSolidBrush(Palette::Surface);
 
@@ -315,14 +325,32 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     SIZE sz{};
                     GetTextExtentPoint32W(hdc, L10n.about_ok, static_cast<int>(wcslen(L10n.about_ok)), &sz);
                     if (old) SelectObject(hdc, old);
-                    ReleaseDC(hwnd, hdc);
                     int ok_logical = MulDiv(sz.cx, 96, static_cast<int>(st->dpi ? st->dpi : 96));
                     ok_w = std::max(66, ok_logical + 28);
+
+                    const int tx = st->S(44);
+                    const int y3 = st->S(148);
+                    SelectObject(hdc, st->font_ui);
+                    TEXTMETRICW tm{};
+                    GetTextMetricsW(hdc, &tm);
+                    SIZE pref_sz{};
+                    GetTextExtentPoint32W(hdc, L10n.about_repo_prefix,
+                                          static_cast<int>(wcslen(L10n.about_repo_prefix)), &pref_sz);
+                    int link_x = tx + pref_sz.cx;
+                    SIZE link_sz{};
+                    if (st->font_link) SelectObject(hdc, st->font_link);
+                    GetTextExtentPoint32W(hdc, kAboutRepoText,
+                                          static_cast<int>(wcslen(kAboutRepoText)), &link_sz);
+                    if (old) SelectObject(hdc, old);
+                    ReleaseDC(hwnd, hdc);
+
+                    int line_h = std::max(static_cast<int>(tm.tmHeight), static_cast<int>(link_sz.cy));
+                    st->link_rect = {link_x - 1, y3 - 2, link_x + link_sz.cx + 2, y3 + line_h + 2};
                 }
             }
             HWND btn = CreateWindowExW(0, L"BUTTON", L10n.about_ok,
                                        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_DEFPUSHBUTTON,
-                                       st->S(st->client_w - 20 - ok_w), st->S(184), st->S(ok_w), st->S(28),
+                                       st->S(st->client_w - 20 - ok_w), st->S(196), st->S(ok_w), st->S(28),
                                        hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)),
                                        st->hinst, nullptr);
             if (btn) {
@@ -343,9 +371,9 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
             if (st) {
                 // Subtle light-gray footer band matching reference layout
-                RECT ftr{0, st->S(170), rc.right, rc.bottom};
+                RECT ftr{0, st->S(182), rc.right, rc.bottom};
                 FillRectColor(hdc, ftr, Palette::Surface);
-                RECT div{0, st->S(170), rc.right, st->S(171)};
+                RECT div{0, st->S(182), rc.right, st->S(183)};
                 FillRectColor(hdc, div, Palette::Border);
 
                 if (st->icon_app) {
@@ -369,9 +397,23 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     L10n.about_author,
                 };
                 for (int i = 0; i < 3; ++i) {
-                    RECT lr{tx, st->S(78 + i * 26), rc.right - st->S(20), st->S(102 + i * 26)};
-                    DrawTextW(hdc, lines[i].c_str(), -1, &lr, DT_LEFT | DT_TOP | DT_SINGLELINE);
+                    int y = st->S(74 + i * 24);
+                    TextOutW(hdc, tx, y, lines[i].c_str(), static_cast<int>(lines[i].size()));
                 }
+
+                // Line 4: GitHub Repository + clickable blue underlined hyperlink
+                const int y3 = st->S(148);
+                const wchar_t* repo_prefix = L10n.about_repo_prefix;
+                SetTextColor(hdc, Palette::Text);
+                SelectObject(hdc, st->font_ui);
+                TextOutW(hdc, tx, y3, repo_prefix, static_cast<int>(wcslen(repo_prefix)));
+                SIZE pref_sz{};
+                GetTextExtentPoint32W(hdc, repo_prefix, static_cast<int>(wcslen(repo_prefix)), &pref_sz);
+                int link_x = tx + pref_sz.cx;
+
+                SelectObject(hdc, st->font_link ? st->font_link : st->font_ui);
+                SetTextColor(hdc, st->link_hover ? Palette::BlueHover : Palette::Blue);
+                TextOutW(hdc, link_x, y3, kAboutRepoText, static_cast<int>(wcslen(kAboutRepoText)));
 
                 if (old) SelectObject(hdc, old);
             }
@@ -394,6 +436,18 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             break;
         }
+        case WM_SETCURSOR: {
+            if (LOWORD(lp) == HTCLIENT && st) {
+                POINT pt{};
+                GetCursorPos(&pt);
+                ScreenToClient(hwnd, &pt);
+                if (PtInRect(&st->link_rect, pt)) {
+                    SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                    return TRUE;
+                }
+            }
+            break;
+        }
         case WM_MOUSEMOVE: {
             if (st && !st->tracking_mouse) {
                 TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
@@ -402,6 +456,11 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             if (st) {
                 POINT pt{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
+                bool over_link = PtInRect(&st->link_rect, pt) != FALSE;
+                if (over_link != st->link_hover) {
+                    st->link_hover = over_link;
+                    InvalidateRect(hwnd, &st->link_rect, TRUE);
+                }
                 HWND btn = GetDlgItem(hwnd, IDOK);
                 bool over = false;
                 if (btn) {
@@ -420,10 +479,24 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_MOUSELEAVE: {
             if (st) {
                 st->tracking_mouse = false;
+                if (st->link_hover) {
+                    st->link_hover = false;
+                    InvalidateRect(hwnd, &st->link_rect, TRUE);
+                }
                 if (st->btn_hover) {
                     st->btn_hover = false;
                     HWND btn = GetDlgItem(hwnd, IDOK);
                     if (btn) InvalidateRect(btn, nullptr, TRUE);
+                }
+            }
+            break;
+        }
+        case WM_LBUTTONUP: {
+            if (st) {
+                POINT pt{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
+                if (PtInRect(&st->link_rect, pt)) {
+                    ShellExecuteW(hwnd, L"open", kAboutRepoUrl, nullptr, nullptr, SW_SHOWNORMAL);
+                    return 0;
                 }
             }
             break;
@@ -460,6 +533,7 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (st) {
                 st->done = true;
                 if (st->font_ui) { DeleteObject(st->font_ui); st->font_ui = nullptr; }
+                if (st->font_link) { DeleteObject(st->font_link); st->font_link = nullptr; }
                 if (st->font_title) { DeleteObject(st->font_title); st->font_title = nullptr; }
                 if (st->br_bg) { DeleteObject(st->br_bg); st->br_bg = nullptr; }
                 if (st->br_footer) { DeleteObject(st->br_footer); st->br_footer = nullptr; }
@@ -496,10 +570,11 @@ void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const 
     st.lang = lang;
 
     const auto& L10n = get_strings(lang);
+    const wchar_t* ui_face = ui_font_family_for_lang(lang);
     if (HDC hdc = GetDC(owner)) {
         HFONT tf = CreateFontW(-st.S(21), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                               CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                               CLEARTYPE_QUALITY, DEFAULT_PITCH, ui_face);
         if (tf) {
             HGDIOBJ old = SelectObject(hdc, tf);
             SIZE sz{};
@@ -509,10 +584,23 @@ void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const 
             int title_logical = MulDiv(sz.cx, 96, static_cast<int>(st.dpi ? st.dpi : 96));
             st.client_w = std::max(354, 82 + title_logical + 24);
         }
+        HFONT rf = CreateFontW(-st.S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                               DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                               CLEARTYPE_QUALITY, DEFAULT_PITCH, ui_face);
+        if (rf) {
+            HGDIOBJ old = SelectObject(hdc, rf);
+            std::wstring full_repo = std::wstring(L10n.about_repo_prefix) + kAboutRepoText;
+            SIZE sz{};
+            GetTextExtentPoint32W(hdc, full_repo.c_str(), static_cast<int>(full_repo.size()), &sz);
+            if (old) SelectObject(hdc, old);
+            DeleteObject(rf);
+            int repo_logical = MulDiv(sz.cx, 96, static_cast<int>(st.dpi ? st.dpi : 96));
+            st.client_w = std::max(st.client_w, 44 + repo_logical + 24);
+        }
         ReleaseDC(owner, hdc);
     }
 
-    RECT win_rc{0, 0, st.S(st.client_w), st.S(226)};
+    RECT win_rc{0, 0, st.S(st.client_w), st.S(238)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
     AdjustWindowRectEx(&win_rc, style, FALSE, WS_EX_DLGMODALFRAME);
     int w = win_rc.right - win_rc.left;

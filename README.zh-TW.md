@@ -1,13 +1,13 @@
 # SecureShardStorage (SSStorage)
 
-[简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Русский](README.ru.md)
+[简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.3.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.3.2-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
-**SecureShardStorage（簡稱 SSStorage）** 是一款面向 Windows 平台的極簡黑白扁平化檔案分片、壓縮、可選加密與 Reed-Solomon 容錯重建工具。以原生 C++17 與 Win32 API 靜態編譯，單一執行檔無外部執行庫相依，同時提供圖形介面（GUI，支援跟隨系統與简体中文、繁體中文、English、Русский 即時切換）、類似 7-Zip 的全域 Windows 右鍵選單以及可擴展命令列（CLI）。
+**SecureShardStorage（簡稱 SSStorage）** 是一款面向 Windows 平台的極簡黑白扁平化檔案分片、壓縮、可選加密與 Reed-Solomon 容錯重建工具。以原生 C++17 與 Win32 API 靜態編譯，單一執行檔無外部執行庫相依，同時提供圖形介面（GUI，支援跟隨系統與简体中文、繁體中文、English、Français、Deutsch、日本語、한국어、Português、Русский、Español 共 10 種語言即時切換）、類似 7-Zip 的全域 Windows 右鍵選單以及可擴展命令列（CLI）。
 
 ---
 
@@ -27,7 +27,7 @@
 - **雙發行形態（x64 / x86 原生靜態編譯）**：
   - **安裝版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：預設安裝至 `C:\Program Files\SecureShardStorage`（32 位元為 `Program Files (x86)`），安裝完成後自動結束，內建右鍵選單「SecureShardStorage → 開始建立分片」（支援任意檔案、資料夾及資料夾空白背景，點擊後自動開啟主視窗並加入至待分片清單；`.sss` / `.ssskey` / `.ssskey.*` 另支援按兩下開啟與對應驗證/重建項目）及標準系統解除安裝程式
   - **免安裝獨立版（`SSStorage-x64.exe` / `SSStorage-x86.exe`）**：單檔案可攜執行，不含右鍵選單註冊邏輯
-- **極簡扁平化多語系 GUI 與完整 CLI**：黑白為主、少量藍/紅點綴的扁平化介面（寬 2: 長 3 直式比例，支援直接拖曳檔案/資料夾至視窗，支援跟隨系統、简体中文、繁體中文、English、Русский 即時切換），並內建 `split` / `restore` / `verify` / `keygen` / `key-restore` 命令列介面
+- **極簡扁平化多語系 GUI 與完整 CLI**：黑白為主、少量藍/紅點綴的扁平化介面（寬 2: 長 3 直式比例，支援直接拖曳檔案/資料夾至視窗，支援跟隨系統與简体中文、繁體中文、English、Français、Deutsch、日本語、한국어、Português、Русский、Español 共 10 種語言即時切換），並內建 `split` / `restore` / `verify` / `keygen` / `key-restore` 命令列介面
 
 ---
 
@@ -96,7 +96,13 @@ SecureShardStorage/
 ├── README.md                 # 簡體中文說明文件（預設）
 ├── README.zh-TW.md           # 繁體中文說明文件
 ├── README.en.md              # 英文說明文件
+├── README.fr.md              # 法文說明文件
+├── README.de.md              # 德文說明文件
+├── README.ja.md              # 日文說明文件
+├── README.ko.md              # 韓文說明文件
+├── README.pt.md              # 葡萄牙文說明文件
 ├── README.ru.md              # 俄文說明文件
+├── README.es.md              # 西班牙文說明文件
 ├── .gitignore                # Git 忽略規則
 ├── src/
 │   ├── main.cpp              # 程式進入點（GUI / CLI / 靜默安裝回呼）
@@ -182,7 +188,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
   - 金鑰與資料實體分離：推薦啟用「分片金鑰檔案」（如資料 `4 / 7` + 金鑰 `2 / 3`），將資料分片與金鑰分片分散存放於不同地點。
   - 超大檔案分片（接近或超過 4 GB）：優先選擇 `10 / 16` 或 `20 / 64` 等高 $K$ 方案以縮小單片體積，避免單分片超過 FAT32 檔案系統的 4 GiB 單檔上限並降低重建記憶體峰值。
 - **復原前提**：重建檔案與重建金鑰時，所選輸出目錄必須已存在（程式不會自動建立不存在的輸出目錄），重建過程會自動跳過損壞分片並驗證內層資料完整性。
-- **版本相容**：`0.3.1` 沿用 `kFormatVersion = 1` 分片檔案格式，與 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` 產生的 `.sss` / `.ssskey` 檔案完全相容。
+- **版本相容**：`0.3.2` 沿用 `kFormatVersion = 1` 分片檔案格式，與 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` 產生的 `.sss` / `.ssskey` 檔案完全相容。
 
 ---
 

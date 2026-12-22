@@ -5,6 +5,8 @@
 #endif
 #include <windows.h>
 
+#include <cwchar>
+
 namespace sss::gui {
 
 namespace {
@@ -12,7 +14,13 @@ namespace {
 constexpr const wchar_t* kLangMenuZhCN = L"简体中文, [Chinese (Simplified)]";
 constexpr const wchar_t* kLangMenuZhTW = L"繁體中文, [Chinese (Traditional)]";
 constexpr const wchar_t* kLangMenuEnUS = L"English, [English]";
+constexpr const wchar_t* kLangMenuFrFR = L"Français, [French]";
+constexpr const wchar_t* kLangMenuDeDE = L"Deutsch, [German]";
+constexpr const wchar_t* kLangMenuJaJP = L"日本語, [Japanese]";
+constexpr const wchar_t* kLangMenuKoKR = L"한국어, [Korean]";
+constexpr const wchar_t* kLangMenuPtBR = L"Português, [Portuguese]";
 constexpr const wchar_t* kLangMenuRuRU = L"Русский, [Russian]";
+constexpr const wchar_t* kLangMenuEsES = L"Español, [Spanish]";
 
 constexpr LangStrings kZhStrings = {
     ActiveLang::ZhCN,
@@ -24,13 +32,20 @@ constexpr LangStrings kZhStrings = {
     kLangMenuZhCN,
     kLangMenuZhTW,
     kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
     kLangMenuRuRU,
+    kLangMenuEsES,
 
     // About dialog
     L"关于 SSStorage",
     L"版本：",
     L"架构：",
     L"作者：@bg2foa",
+    L"GitHub仓库：",
     L"确定",
 
     // Tabs
@@ -120,11 +135,18 @@ constexpr LangStrings kZhStrings = {
     L"未检索到有效的密钥分片 (*.ssskey.001 ...)。",
     L"所选路径不存在。",
 
-    // Encryption short labels
+    // Encryption & compression short labels
     L"不加密 (仅 AONT + 分片)",
     L"密码加密 (Argon2id + AES-256-GCM)",
     L"单一密钥文件 (.ssskey)",
     L"分片密钥文件 (.ssskey.001...)",
+    {
+        L"不压缩 (极速)",
+        L"快速压缩 (XPRESS)",
+        L"标准压缩 (MSZIP)",
+        L"高压缩率 (LZMS)",
+        L"未知",
+    },
 
     // Dialog titles
     L"选择要分片打包的文件",
@@ -278,13 +300,20 @@ constexpr LangStrings kZhTwStrings = {
     kLangMenuZhCN,
     kLangMenuZhTW,
     kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
     kLangMenuRuRU,
+    kLangMenuEsES,
 
     // About dialog
     L"關於 SSStorage",
     L"版本：",
     L"架構：",
     L"作者：@bg2foa",
+    L"GitHub 倉庫：",
     L"確定",
 
     // Tabs
@@ -374,11 +403,18 @@ constexpr LangStrings kZhTwStrings = {
     L"未找到有效的金鑰分片 (*.ssskey.001 ...)。",
     L"所選路徑不存在。",
 
-    // Encryption short labels
+    // Encryption & compression short labels
     L"不加密 (僅 AONT + 分片)",
     L"密碼加密 (Argon2id + AES-256-GCM)",
     L"單一金鑰檔案 (.ssskey)",
     L"分片金鑰檔案 (.ssskey.001...)",
+    {
+        L"不壓縮",
+        L"快速 (XPRESS)",
+        L"標準 (MSZIP)",
+        L"高壓縮 (LZMS)",
+        L"未知",
+    },
 
     // Dialog titles
     L"選擇要分片打包的檔案",
@@ -532,13 +568,20 @@ constexpr LangStrings kEnStrings = {
     kLangMenuZhCN,
     kLangMenuZhTW,
     kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
     kLangMenuRuRU,
+    kLangMenuEsES,
 
     // About dialog
     L"About SSStorage",
     L"Version: ",
     L"Arch: ",
     L"Author: @bg2foa",
+    L"GitHub Repository: ",
     L"OK",
 
     // Tabs
@@ -628,11 +671,18 @@ constexpr LangStrings kEnStrings = {
     L"No valid key shards found (*.ssskey.001 ...).",
     L"The selected path does not exist.",
 
-    // Encryption short labels
+    // Encryption & compression short labels
     L"None (AONT + Sharding)",
     L"Password (Argon2id + AES-256-GCM)",
     L"Single Key File (.ssskey)",
     L"Sharded Key Files (.ssskey.001...)",
+    {
+        L"Store (None)",
+        L"Fast (XPRESS)",
+        L"Standard (MSZIP)",
+        L"Max (LZMS)",
+        L"Unknown",
+    },
 
     // Dialog titles
     L"Select Files to Split",
@@ -786,13 +836,20 @@ constexpr LangStrings kRuStrings = {
     kLangMenuZhCN,
     kLangMenuZhTW,
     kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
     kLangMenuRuRU,
+    kLangMenuEsES,
 
     // About dialog
     L"О программе SSStorage",
     L"Версия: ",
     L"Архитектура: ",
     L"Автор: @bg2foa",
+    L"Репозиторий GitHub: ",
     L"OK",
 
     // Tabs
@@ -882,11 +939,18 @@ constexpr LangStrings kRuStrings = {
     L"Действительные осколки ключа (*.ssskey.001 ...) не найдены.",
     L"Указанный путь не существует.",
 
-    // Encryption short labels
+    // Encryption & compression short labels
     L"Без шифрования (AONT + осколки)",
     L"Пароль (Argon2id + AES-256-GCM)",
     L"Единый ключ (.ssskey)",
     L"Осколки ключа (.ssskey.001...)",
+    {
+        L"Без сжатия",
+        L"Быстрое (XPRESS)",
+        L"Стандартное (MSZIP)",
+        L"Максимальное (LZMS)",
+        L"Неизвестно",
+    },
 
     // Dialog titles
     L"Выберите файлы для разделения",
@@ -915,9 +979,9 @@ constexpr LangStrings kRuStrings = {
     L"Общее число частей (N) должно быть от 2 до 255.",
     L"Минимум частей (K) должен быть от 2 до 255.",
     L"Минимум частей (K) не может превышать общее число (N).",
-    L"Число осколков ключа (Nₖ) должно быть от 2 до 64.",
-    L"Порог ключа (Kₖ) должен быть от 2 до 64.",
-    L"Порог ключа (Kₖ) не может превышать число осколков ключа (Nₖ).",
+    L"Число осколков ключа (Nk) должно быть от 2 до 64.",
+    L"Порог ключа (Kk) должен быть от 2 до 64.",
+    L"Порог ключа (Kk) не может превышать число осколков ключа (Nk).",
     L"Сначала добавьте хотя бы один файл или папку для разделения.",
     L"Укажите папку вывода.",
     L"Введите пароль шифрования.",
@@ -1030,8 +1094,1641 @@ constexpr LangStrings kRuStrings = {
     L"архив",
 };
 
+constexpr LangStrings kEsStrings = {
+    ActiveLang::EsES,
+
+    // Header
+    L"Acerca de",
+    L"Idioma",
+    L"Idioma del sistema",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
+    kLangMenuRuRU,
+    kLangMenuEsES,
+
+    // About dialog
+    L"Acerca de SSStorage",
+    L"Versión: ",
+    L"Arquitectura: ",
+    L"Autor: @bg2foa",
+    L"Repositorio GitHub: ",
+    L"Aceptar",
+
+    // Tabs
+    L"Dividir",
+    L"Restaurar",
+    L"Rest. clave",
+
+    // Common
+    L"Carpeta de salida",
+    L"Examinar...",
+    L"Limpiar",
+    L"Listo. Arrastre archivos o carpetas a la ventana, o pulse Añadir.",
+
+    // Split tab
+    L"1. Archivos / carpetas a dividir (admite arrastrar y soltar)",
+    L"Añadir archivos...",
+    L"Añadir carpeta...",
+    L"Quitar",
+    L"2. Fragmentación y compresión (2 – 255 fragmentos)",
+    L"Preajuste",
+    {
+        L"3 / 5 (Recomendado · tolera perder 2)",
+        L"2 / 3 (Doble copia · tolera perder 1)",
+        L"4 / 7 (Tolerancia equilibrada)",
+        L"5 / 9 (Alta tolerancia a fallos)",
+        L"10 / 16 (Recomendado para grandes)",
+        L"20 / 64 (Almacenamiento distribuido)",
+        L"Personalizado",
+    },
+    L"Mín. (K)",
+    L"Total (N)",
+    L"Compresión",
+    {
+        L"Estándar (MSZIP / DEFLATE)",
+        L"Rápida (XPRESS-Huffman)",
+        L"Máxima (LZMS)",
+        L"Sin compresión (solo TAR)",
+    },
+    L"3. Cifrado y modo de clave (opcional)",
+    L"Cifrado",
+    {
+        L"Ninguno (solo AONT + Reed-Solomon)",
+        L"Contraseña (Argon2id + AES-256-GCM)",
+        L"Archivo de clave único (*.ssskey)",
+        L"Clave fragmentada (*.ssskey.001 ... 2–64)",
+    },
+    L"Contraseña",
+    L"Confirmar",
+    L"Nivel KDF",
+    {
+        L"Estándar (64 MB, t=3, p=2)",
+        L"Alto (256 MB, t=4, p=2)",
+        L"Rápido (16 MB, t=2, p=2)",
+    },
+    L"Ruta clave",
+    L"Elegir...",
+    L"Carpeta clave",
+    L"Clave Kₖ",
+    L"Clave Nₖ",
+    L"Guardar también una copia .ssskey aparte",
+    L"Iniciar división",
+
+    // Restore files tab
+    L"1. Seleccionar carpeta o fragmento (busca *.sss automáticamente)",
+    L"Escanear",
+    L"Añadir frag...",
+    L"Verificar carpeta",
+    L"2. Grupos de fragmentos (agrupados por UUID de archivo)",
+    L"3. Opciones de restauración",
+    L"Contraseña",
+    L"Archivo clave",
+    L"Elegir .ssskey",
+    L"Frag. clave",
+    L"Elegir .ssskey.*",
+    L"Restaurar archivos",
+    L"Aún no se han escaneado fragmentos.",
+    L"No se encontraron fragmentos SSStorage (*.sss) válidos.",
+    L"No se seleccionó ningún grupo de fragmentos.",
+    L"La ruta seleccionada no existe.",
+
+    // Key restore tab
+    L"1. Seleccionar carpeta o frag. de clave (busca *.ssskey.*)",
+    L"2. Grupos de fragmentos de clave (por Key Set UUID)",
+    L"3. Restaurar clave (.ssskey)",
+    L"Restaurar clave (.ssskey)",
+    L"Aún no se han escaneado fragmentos de clave (.ssskey.001 ...).",
+    L"No se encontraron fragmentos de clave válidos (*.ssskey.001 ...).",
+    L"La ruta seleccionada no existe.",
+
+    // Encryption & compression short labels
+    L"Sin cifrado (AONT + frag.)",
+    L"Contraseña (Argon2id + AES-256-GCM)",
+    L"Clave única (.ssskey)",
+    L"Clave fragmentada (.ssskey.001...)",
+    {
+        L"Sin compresión",
+        L"Rápida (XPRESS)",
+        L"Estándar (MSZIP)",
+        L"Máxima (LZMS)",
+        L"Desconocido",
+    },
+
+    // Dialog titles
+    L"Seleccionar archivos para dividir",
+    L"Seleccionar carpeta para dividir",
+    L"Elegir ruta del archivo de clave único (.ssskey)",
+    L"Elegir carpeta para fragmentos de clave",
+    L"Seleccionar carpeta con fragmentos *.sss",
+    L"Añadir archivos de fragmentos .sss",
+    L"Seleccionar archivo de clave .ssskey",
+    L"Seleccionar carpeta con fragmentos .ssskey.*",
+    L"Seleccionar carpeta de salida",
+    L"Seleccionar carpeta con fragmentos *.ssskey.*",
+    L"Seleccionar un fragmento .ssskey.* para buscar en la carpeta",
+    L"Guardar archivo de clave reconstruido",
+
+    // File dialog filters
+    L"Fragmentos SSStorage (*.sss*)",
+    L"Archivo de clave SSStorage (*.ssskey)",
+    L"Archivos de clave SSStorage (*.ssskey;*.ssskey.*)",
+    L"Fragmentos de clave SSStorage (*.ssskey.*)",
+    L"Todos los archivos (*.*)",
+
+    // Status & validation messages
+    L"El número de fragmentos solo admite dígitos (0-9).",
+    L"La contraseña solo admite letras ASCII, dígitos y símbolos comunes.",
+    L"El total de fragmentos (N) debe estar entre 2 y 255.",
+    L"El mínimo de fragmentos (K) debe estar entre 2 y 255.",
+    L"El mínimo (K) debe ser menor o igual que el total (N).",
+    L"El total de fragmentos de clave (Nk) debe estar entre 2 y 64.",
+    L"El mínimo de fragmentos de clave (Kk) debe estar entre 2 y 64.",
+    L"El mínimo de clave (Kk) debe ser <= total (Nk).",
+    L"Añada primero al menos un archivo o carpeta para dividir.",
+    L"Especifique una carpeta de salida.",
+    L"Introduzca una contraseña de cifrado.",
+    L"Las contraseñas no coinciden.",
+    L"Especifique la ruta de guardado del archivo .ssskey.",
+    L"Escanee y seleccione primero un grupo de fragmentos.",
+    L"No hay suficientes fragmentos válidos en el grupo seleccionado.",
+    L"Seleccione un archivo .ssskey o una carpeta con fragmentos .ssskey.*.",
+    L"El archivo de clave seleccionado (.ssskey) no existe.",
+    L"La carpeta de fragmentos de clave seleccionada no existe.",
+    L"No se encontraron fragmentos de clave en la carpeta seleccionada.",
+    L"No se encontraron fragmentos de clave válidos en la ruta seleccionada.",
+    L"No hay suficientes fragmentos de clave válidos para el umbral.",
+    L"Los fragmentos de clave seleccionados no coinciden con este grupo.",
+    L"Seleccione primero una carpeta o archivo de fragmento para verificar.",
+    L"Seleccione primero una carpeta o archivo de fragmento de clave para verificar.",
+    L"Escanee y seleccione primero un grupo de fragmentos de clave.",
+    L"Especifique la ruta de salida del archivo .ssskey.",
+    L"La ruta de salida no puede ser una carpeta existente; indique un archivo .ssskey.",
+    L"La carpeta de salida seleccionada no existe.",
+    L"La ruta seleccionada no existe.",
+    L"No se encontraron fragmentos en la carpeta seleccionada.",
+    L"No se encontraron fragmentos válidos en la ruta seleccionada.",
+    L"No se encontraron fragmentos válidos en los archivos seleccionados.",
+    L"No se modificó el menú contextual (puede haber cancelado el aviso de administrador).",
+    L"La operación falló. Compruebe los archivos y la configuración.",
+    L"Parámetros no válidos. Revise los datos introducidos.",
+    L"No se encontró el archivo o carpeta requerido.",
+    L"Error de E/S. Compruebe los permisos o el espacio en disco.",
+    L"No hay suficientes fragmentos válidos para completar la restauración.",
+    L"Fragmento dañado detectado o discrepancia en la suma SHA-256.",
+    L"Los fragmentos seleccionados no pertenecen al mismo archivo o grupo de claves.",
+    L"Contraseña o clave no válida, o no coincide con este grupo.",
+    L"Contraseña/clave incorrecta o datos dañados (falló la autenticación).",
+    L"Error al descomprimir el archivo; los datos pueden estar dañados.",
+    L"Falló la verificación de integridad AONT; los fragmentos no coinciden o están dañados.",
+    L"Falló la reconstrucción Reed-Solomon. Compruebe la integridad de los fragmentos.",
+    L"Operación cancelada.",
+    L"Ruta no segura detectada en el archivo; extracción bloqueada.",
+    L"Error en la operación criptográfica. Compruebe los parámetros.",
+    L"Formato de archivo no válido o dañado.",
+    L"El archivo de destino ya existe.",
+    L"Error interno. Inténtelo de nuevo.",
+
+    // Progress & completion messages
+    L"Procesando, espere...",
+    L"Un fragmento supera 4 GB, esperando confirmación...",
+    L"División completada. Fragmentos generados: ",
+    L" (cada uno ~",
+    L").",
+    L" Archivo de clave: ",
+    L" Fragmentos de clave generados: ",
+    L".",
+    L"Restauración completada: se restauró \"",
+    L"\" en ",
+    L" (fragmentos usados: ",
+    L").",
+    L"Clave restaurada correctamente (",
+    L"-de-",
+    L"). Guardada en: ",
+    L"Clave restaurada automáticamente en: ",
+    L"Modo rápido desde el menú contextual (3/5 sin cifrar), iniciando...",
+    L"Menú contextual global de Windows registrado (HKLM).",
+    L"Menú contextual global de Windows eliminado.",
+
+    // Verification messages
+    L"Verificación completada para \"",
+    L"\": ",
+    L" fragmentos superaron SHA-256",
+    L", sin fragmentos dañados.",
+    L", dañados: ",
+    L"!",
+    L"No se encontraron fragmentos verificables en la ruta seleccionada.",
+
+    L"Verificación completada: fragmentos de clave encontrados: ",
+    L", superaron SHA-256: ",
+    L"",
+    L", sin fragmentos dañados.",
+    L", dañados: ",
+    L"!",
+    L"No se encontraron fragmentos de clave verificables en la ruta seleccionada.",
+
+    // Scan results
+    L"Escaneo completado. Grupos de fragmentos encontrados: ",
+    L".",
+    L"Escaneo completado. Grupos de fragmentos de clave encontrados: ",
+    L".",
+    L"Elementos añadidos desde el menú contextual a la lista: ",
+    L".",
+
+    // Group listbox formatting fragments
+    L"Válidos ",
+    L"/",
+    L" [Restaurable]",
+    L" [Insuficientes]",
+    L"ID de clave: ",
+    L"   Umbral: ",
+    L"   Válidos: ",
+    L"   → Listo para restaurar clave",
+    L"   → Faltan fragmentos de clave",
+    L"ID archivo: ",
+    L"   Comp.: ",
+    L"   Tamaño frag.: ",
+    L"Válidos: ",
+    L"   Faltan: ",
+    L"",
+    L"   [Dañados omitidos: ",
+    L"   → Restaurable",
+    L"   → Fragmentos válidos insuficientes",
+    L"archivo",
+};
+
+constexpr LangStrings kPtStrings = {
+    ActiveLang::PtBR,
+
+    // Header
+    L"Sobre",
+    L"Idioma",
+    L"Idioma do sistema",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
+    kLangMenuRuRU,
+    kLangMenuEsES,
+
+    // About dialog
+    L"Sobre o SSStorage",
+    L"Versão: ",
+    L"Arquitetura: ",
+    L"Autor: @bg2foa",
+    L"Repositório GitHub: ",
+    L"OK",
+
+    // Tabs
+    L"Dividir",
+    L"Restaurar",
+    L"Rest. chave",
+
+    // Common
+    L"Pasta de saída",
+    L"Procurar...",
+    L"Limpar",
+    L"Pronto. Arraste arquivos/pastas para a janela ou clique em Adicionar.",
+
+    // Split tab
+    L"1. Arquivos / pastas para dividir (suporta arrastar e soltar)",
+    L"Add. arquivos...",
+    L"Add. pasta...",
+    L"Remover",
+    L"2. Fragmentação e compactação (2 – 255 fragmentos)",
+    L"Predefinição",
+    {
+        L"3 / 5 (Recomendado · tolera perder 2)",
+        L"2 / 3 (Cópia dupla · tolera perder 1)",
+        L"4 / 7 (Tolerância equilibrada)",
+        L"5 / 9 (Alta tolerância a falhas)",
+        L"10 / 16 (Recomendado p/ grandes)",
+        L"20 / 64 (Armazenamento distribuído)",
+        L"Personalizado",
+    },
+    L"Mín. (K)",
+    L"Total (N)",
+    L"Compactação",
+    {
+        L"Padrão (MSZIP / DEFLATE)",
+        L"Rápida (XPRESS-Huffman)",
+        L"Máxima (LZMS)",
+        L"Sem compressão (somente TAR)",
+    },
+    L"3. Criptografia e modo de chave (opcional)",
+    L"Criptografia",
+    {
+        L"Nenhuma (apenas AONT + Reed-Solomon)",
+        L"Senha (Argon2id + AES-256-GCM)",
+        L"Arquivo de chave único (*.ssskey)",
+        L"Chave fragmentada (*.ssskey.001 ... 2–64)",
+    },
+    L"Senha",
+    L"Confirmar",
+    L"Perfil KDF",
+    {
+        L"Padrão (64 MB, t=3, p=2)",
+        L"Alto (256 MB, t=4, p=2)",
+        L"Rápido (16 MB, t=2, p=2)",
+    },
+    L"Arq. chave",
+    L"Escolher...",
+    L"Pasta chave",
+    L"Chave Kₖ",
+    L"Chave Nₖ",
+    L"Salvar também um backup .ssskey avulso",
+    L"Iniciar divisão",
+
+    // Restore files tab
+    L"1. Selecione pasta ou fragmento (busca *.sss automaticamente)",
+    L"Verificar",
+    L"Add. frag...",
+    L"Verificar pasta",
+    L"2. Grupos de fragmentos encontrados (por UUID de arquivo)",
+    L"3. Configurações de restauração",
+    L"Senha",
+    L"Arq. chave",
+    L"Selecionar .ssskey",
+    L"Frag. chave",
+    L"Selecionar .ssskey.*",
+    L"Restaurar arquivos",
+    L"Nenhum fragmento verificado ainda.",
+    L"Nenhum fragmento SSStorage (*.sss) válido encontrado.",
+    L"Nenhum grupo de fragmentos selecionado.",
+    L"O caminho selecionado não existe.",
+
+    // Key restore tab
+    L"1. Selecione pasta ou frag. de chave (busca *.ssskey.*)",
+    L"2. Grupos de fragmentos de chave (por Key Set UUID)",
+    L"3. Restauração de chave (.ssskey)",
+    L"Restaurar chave (.ssskey)",
+    L"Nenhum fragmento de chave verificado ainda (.ssskey.001 ...).",
+    L"Nenhum fragmento de chave válido encontrado (*.ssskey.001 ...).",
+    L"O caminho selecionado não existe.",
+
+    // Encryption & compression short labels
+    L"Sem criptografia (AONT + frag.)",
+    L"Senha (Argon2id + AES-256-GCM)",
+    L"Chave única (.ssskey)",
+    L"Chave fragmentada (.ssskey.001...)",
+    {
+        L"Sem compressão",
+        L"Rápida (XPRESS)",
+        L"Padrão (MSZIP)",
+        L"Máxima (LZMS)",
+        L"Desconhecido",
+    },
+
+    // Dialog titles
+    L"Selecionar arquivos para dividir",
+    L"Selecionar pasta para dividir",
+    L"Escolher local do arquivo de chave único (.ssskey)",
+    L"Escolher pasta de saída para fragmentos de chave",
+    L"Selecionar pasta contendo fragmentos *.sss",
+    L"Adicionar arquivos de fragmentos .sss",
+    L"Selecionar arquivo de chave .ssskey",
+    L"Selecionar pasta com fragmentos .ssskey.*",
+    L"Selecionar pasta de saída da restauração",
+    L"Selecionar pasta contendo fragmentos *.ssskey.*",
+    L"Selecionar um fragmento .ssskey.* para buscar na pasta",
+    L"Salvar arquivo de chave reconstruído",
+
+    // File dialog filters
+    L"Fragmentos SSStorage (*.sss*)",
+    L"Arquivo de chave SSStorage (*.ssskey)",
+    L"Arquivos de chave SSStorage (*.ssskey;*.ssskey.*)",
+    L"Fragmentos de chave SSStorage (*.ssskey.*)",
+    L"Todos os arquivos (*.*)",
+
+    // Status & validation messages
+    L"A quantidade de fragmentos aceita apenas dígitos (0-9).",
+    L"A senha aceita apenas letras ASCII, dígitos e símbolos comuns.",
+    L"O total de fragmentos (N) deve estar entre 2 e 255.",
+    L"O mínimo de fragmentos (K) deve estar entre 2 e 255.",
+    L"O mínimo (K) deve ser menor ou igual ao total (N).",
+    L"O total de fragmentos de chave (Nk) deve estar entre 2 e 64.",
+    L"O mínimo de fragmentos de chave (Kk) deve estar entre 2 e 64.",
+    L"O mínimo de chave (Kk) deve ser <= total (Nk).",
+    L"Adicione primeiro pelo menos um arquivo ou pasta para dividir.",
+    L"Especifique uma pasta de saída.",
+    L"Digite uma senha de criptografia.",
+    L"As senhas não coincidem.",
+    L"Especifique o caminho para salvar o arquivo .ssskey.",
+    L"Verifique e selecione um grupo de fragmentos primeiro.",
+    L"Fragmentos válidos insuficientes no grupo selecionado para restaurar.",
+    L"Selecione um arquivo .ssskey ou pasta com fragmentos .ssskey.*.",
+    L"O arquivo de chave selecionado (.ssskey) não existe.",
+    L"A pasta de fragmentos de chave selecionada não existe.",
+    L"Nenhum fragmento de chave encontrado na pasta selecionada.",
+    L"Nenhum fragmento de chave válido encontrado no caminho selecionado.",
+    L"Fragmentos de chave válidos insuficientes para atingir o limite.",
+    L"Os fragmentos de chave selecionados não correspondem a este grupo.",
+    L"Selecione primeiro uma pasta ou arquivo de fragmento para verificar.",
+    L"Selecione primeiro uma pasta ou fragmento de chave para verificar.",
+    L"Verifique e selecione primeiro um grupo de fragmentos de chave.",
+    L"Especifique o caminho do arquivo .ssskey de saída.",
+    L"O caminho de saída não pode ser uma pasta existente; informe um arquivo .ssskey.",
+    L"A pasta de saída selecionada não existe.",
+    L"O caminho selecionado não existe.",
+    L"Nenhum fragmento encontrado na pasta selecionada.",
+    L"Nenhum fragmento válido encontrado no caminho selecionado.",
+    L"Nenhum fragmento válido encontrado nos arquivos selecionados.",
+    L"O menu de contexto não foi alterado (o prompt de administrador pode ter sido cancelado).",
+    L"Falha na operação. Verifique os arquivos e as configurações.",
+    L"Parâmetros inválidos. Verifique os campos preenchidos.",
+    L"Arquivo ou pasta necessária não encontrada.",
+    L"Erro de E/S. Verifique as permissões da pasta ou o espaço em disco.",
+    L"Fragmentos válidos insuficientes para concluir a restauração.",
+    L"Fragmento corrompido detectado ou divergência na soma SHA-256.",
+    L"Os fragmentos selecionados não pertencem ao mesmo arquivo ou grupo de chaves.",
+    L"Senha ou chave inválida, ou incompatível com este grupo.",
+    L"Senha/chave incorreta ou dados corrompidos (falha na autenticação).",
+    L"Falha ao descompactar o arquivo; os dados podem estar corrompidos.",
+    L"Falha na verificação de integridade AONT; fragmentos incompatíveis ou corrompidos.",
+    L"Falha na reconstrução Reed-Solomon. Verifique a integridade dos fragmentos.",
+    L"Operação cancelada.",
+    L"Caminho inseguro detectado no arquivo; extração bloqueada.",
+    L"Falha na operação criptográfica. Verifique os parâmetros.",
+    L"Formato de arquivo inválido ou corrompido.",
+    L"O arquivo de destino já existe.",
+    L"Erro interno. Tente novamente.",
+
+    // Progress & completion messages
+    L"Processando, aguarde...",
+    L"Um fragmento excede 4 GB, aguardando confirmação...",
+    L"Divisão concluída! Arquivos de fragmentos gerados: ",
+    L" (aprox. ",
+    L" cada).",
+    L" Arquivo de chave: ",
+    L" Fragmentos de chave gerados: ",
+    L".",
+    L"Restauração concluída! \"",
+    L"\" restaurado em ",
+    L" (fragmentos usados: ",
+    L").",
+    L"Restauração autônoma de chave concluída (",
+    L"-de-",
+    L")! Salvo em: ",
+    L"Chave restaurada automaticamente salva em: ",
+    L"Modo rápido pelo menu de contexto (3/5 sem criptografia), iniciando...",
+    L"Menu de contexto global do Windows registrado (HKLM).",
+    L"Menu de contexto global do Windows removido.",
+
+    // Verification messages
+    L"Verificação concluída para \"",
+    L"\": ",
+    L" fragmentos aprovados no SHA-256",
+    L", nenhum fragmento corrompido.",
+    L", corrompidos: ",
+    L"!",
+    L"Nenhum fragmento verificável encontrado no caminho selecionado.",
+
+    L"Verificação concluída: fragmentos de chave encontrados: ",
+    L", aprovados no SHA-256: ",
+    L"",
+    L", nenhum fragmento corrompido.",
+    L", corrompidos: ",
+    L"!",
+    L"Nenhum fragmento de chave verificável encontrado no caminho selecionado.",
+
+    // Scan results
+    L"Verificação concluída. Grupos de fragmentos de arquivo encontrados: ",
+    L".",
+    L"Verificação concluída. Grupos de fragmentos de chave encontrados: ",
+    L".",
+    L"Itens adicionados do menu de contexto à lista: ",
+    L".",
+
+    // Group listbox formatting fragments
+    L"Válidos ",
+    L"/",
+    L" [Restaurável]",
+    L" [Insuficientes]",
+    L"ID da chave: ",
+    L"   Limite: ",
+    L"   Válidos: ",
+    L"   → Pronto para restaurar chave",
+    L"   → Fragmentos de chave insuficientes",
+    L"ID arquivo: ",
+    L"   Comp.: ",
+    L"   Tam. frag.: ",
+    L"Válidos: ",
+    L"   Ausentes: ",
+    L"",
+    L"   [Corrompidos ignorados: ",
+    L"   → Pronto para restaurar",
+    L"   → Fragmentos válidos insuficientes",
+    L"arquivo",
+};
+
+constexpr LangStrings kFrStrings = {
+    ActiveLang::FrFR,
+
+    // Header
+    L"À propos",
+    L"Langue",
+    L"Langue du système",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
+    kLangMenuRuRU,
+    kLangMenuEsES,
+
+    // About dialog
+    L"À propos de SSStorage",
+    L"Version : ",
+    L"Architecture : ",
+    L"Auteur : @bg2foa",
+    L"Dépôt GitHub : ",
+    L"OK",
+
+    // Tabs
+    L"Fractionner",
+    L"Restaurer",
+    L"Rest. clé",
+
+    // Common
+    L"Dossier de sortie",
+    L"Parcourir...",
+    L"Effacer",
+    L"Prêt. Glissez-déposez des fichiers/dossiers dans la fenêtre ou cliquez sur Ajouter.",
+
+    // Split tab
+    L"1. Fichiers / dossiers à fractionner (glisser-déposer pris en charge)",
+    L"Ajouter fichiers...",
+    L"Ajouter dossier...",
+    L"Retirer",
+    L"2. Fractionnement et compression (2 – 255 fragments)",
+    L"Préréglage",
+    {
+        L"3 / 5 (Recommandé · tolère 2 pertes)",
+        L"2 / 3 (Double copie · tolère 1 perte)",
+        L"4 / 7 (Tolérance équilibrée)",
+        L"5 / 9 (Haute tolérance)",
+        L"10 / 16 (Recommandé gros fichiers)",
+        L"20 / 64 (Stockage distribué à froid)",
+        L"Personnalisé",
+    },
+    L"Min (K)",
+    L"Total (N)",
+    L"Compression",
+    {
+        L"Standard (MSZIP / DEFLATE)",
+        L"Rapide (XPRESS-Huffman)",
+        L"Maximale (LZMS)",
+        L"Sans compression (TAR seul)",
+    },
+    L"3. Chiffrement et mode de clé (facultatif)",
+    L"Chiffrement",
+    {
+        L"Aucun (AONT + Reed-Solomon seuls)",
+        L"Mot de passe (Argon2id + AES-256-GCM)",
+        L"Fichier de clé unique (*.ssskey)",
+        L"Clé fragmentée (*.ssskey.001 ... 2–64)",
+    },
+    L"Mot de passe",
+    L"Confirmer",
+    L"Profil KDF",
+    {
+        L"Standard (64 Mo, t=3, p=2)",
+        L"Élevé (256 Mo, t=4, p=2)",
+        L"Rapide (16 Mo, t=2, p=2)",
+    },
+    L"Fichier clé",
+    L"Choisir...",
+    L"Dossier clé",
+    L"Clé Kₖ",
+    L"Clé Nₖ",
+    L"Conserver aussi une copie .ssskey séparée",
+    L"Fractionner",
+
+    // Restore files tab
+    L"1. Choisir dossier ou fragment (recherche auto *.sss)",
+    L"Analyser",
+    L"Ajouter...",
+    L"Vérifier dossier",
+    L"2. Groupes de fragments (regroupés par UUID d'archive)",
+    L"3. Paramètres de restauration",
+    L"Mot de passe",
+    L"Fichier clé",
+    L"Choisir .ssskey",
+    L"Frags clé",
+    L"Choisir .ssskey.*",
+    L"Restaurer les fichiers",
+    L"Aucun fragment analysé pour le moment.",
+    L"Aucun fragment SSStorage (*.sss) valide trouvé.",
+    L"Aucun groupe de fragments sélectionné.",
+    L"Le chemin sélectionné n'existe pas.",
+
+    // Key restore tab
+    L"1. Choisir dossier ou frag. de clé (recherche *.ssskey.*)",
+    L"2. Groupes de fragments de clé (par Key Set UUID)",
+    L"3. Restauration de clé (.ssskey)",
+    L"Restaurer la clé (.ssskey)",
+    L"Aucun fragment de clé analysé (.ssskey.001 ...).",
+    L"Aucun fragment de clé valide trouvé (*.ssskey.001 ...).",
+    L"Le chemin sélectionné n'existe pas.",
+
+    // Encryption & compression short labels
+    L"Aucun (AONT + frag.)",
+    L"Mot de passe (Argon2id + AES-256-GCM)",
+    L"Clé unique (.ssskey)",
+    L"Clé fragmentée (.ssskey.001...)",
+    {
+        L"Sans compression",
+        L"Rapide (XPRESS)",
+        L"Standard (MSZIP)",
+        L"Maximale (LZMS)",
+        L"Inconnu",
+    },
+
+    // Dialog titles
+    L"Sélectionner les fichiers à fractionner",
+    L"Sélectionner le dossier à fractionner",
+    L"Choisir l'emplacement du fichier de clé unique (.ssskey)",
+    L"Choisir le dossier de sortie des fragments de clé",
+    L"Sélectionner un dossier contenant des fragments *.sss",
+    L"Ajouter des fichiers fragments .sss",
+    L"Sélectionner un fichier de clé .ssskey",
+    L"Sélectionner le dossier des fragments de clé .ssskey.*",
+    L"Sélectionner le dossier de restauration",
+    L"Sélectionner le dossier des fragments de clé *.ssskey.*",
+    L"Sélectionner un fragment .ssskey.* pour analyser le dossier",
+    L"Enregistrer le fichier de clé reconstitué",
+
+    // File dialog filters
+    L"Fragments SSStorage (*.sss*)",
+    L"Fichier de clé SSStorage (*.ssskey)",
+    L"Fichiers de clé SSStorage (*.ssskey;*.ssskey.*)",
+    L"Fragments de clé SSStorage (*.ssskey.*)",
+    L"Tous les fichiers (*.*)",
+
+    // Status & validation messages
+    L"Le nombre de fragments accepte uniquement des chiffres (0-9).",
+    L"Le mot de passe accepte uniquement des lettres ASCII, chiffres et symboles courants.",
+    L"Le total de fragments (N) doit être compris entre 2 et 255.",
+    L"Le minimum de fragments (K) doit être compris entre 2 et 255.",
+    L"Le minimum (K) doit être inférieur ou égal au total (N).",
+    L"Le total de fragments de clé (Nk) doit être compris entre 2 et 64.",
+    L"Le seuil de clé (Kk) doit être compris entre 2 et 64.",
+    L"Le seuil de clé (Kk) doit être <= total (Nk).",
+    L"Ajoutez d'abord au moins un fichier ou dossier à fractionner.",
+    L"Veuillez indiquer un dossier de sortie.",
+    L"Veuillez saisir un mot de passe de chiffrement.",
+    L"Les mots de passe ne correspondent pas.",
+    L"Indiquez le chemin d'enregistrement du fichier .ssskey.",
+    L"Analysez et sélectionnez d'abord un groupe de fragments.",
+    L"Fragments valides insuffisants dans le groupe sélectionné.",
+    L"Sélectionnez un fichier .ssskey ou un dossier contenant des fragments .ssskey.*.",
+    L"Le fichier de clé sélectionné (.ssskey) n'existe pas.",
+    L"Le dossier de fragments de clé sélectionné n'existe pas.",
+    L"Aucun fragment de clé trouvé dans le dossier sélectionné.",
+    L"Aucun fragment de clé valide trouvé dans le chemin sélectionné.",
+    L"Fragments de clé valides insuffisants pour atteindre le seuil.",
+    L"Les fragments de clé sélectionnés ne correspondent pas à ce groupe.",
+    L"Sélectionnez d'abord un dossier ou fichier fragment à vérifier.",
+    L"Sélectionnez d'abord un dossier ou fragment de clé à vérifier.",
+    L"Analysez et sélectionnez d'abord un groupe de fragments de clé.",
+    L"Indiquez le chemin de sortie du fichier .ssskey.",
+    L"Le chemin de sortie ne peut pas être un dossier existant ; indiquez un fichier .ssskey.",
+    L"Le dossier de sortie sélectionné n'existe pas.",
+    L"Le chemin sélectionné n'existe pas.",
+    L"Aucun fragment trouvé dans le dossier sélectionné.",
+    L"Aucun fragment valide trouvé dans le chemin sélectionné.",
+    L"Aucun fragment valide trouvé dans les fichiers sélectionnés.",
+    L"Menu contextuel non modifié (la demande d'administrateur a peut-être été annulée).",
+    L"Échec de l'opération. Vérifiez vos fichiers et paramètres.",
+    L"Paramètres non valides. Vérifiez vos saisies.",
+    L"Fichier ou dossier requis introuvable.",
+    L"Erreur d'E/S. Vérifiez les permissions du dossier ou l'espace disque.",
+    L"Fragments valides insuffisants pour terminer la restauration.",
+    L"Fragment corrompu détecté ou échec de la somme de contrôle SHA-256.",
+    L"Les fragments sélectionnés n'appartiennent pas à la même archive ou clé.",
+    L"Mot de passe ou clé non valide, ou incompatible avec ce groupe.",
+    L"Mot de passe/clé incorrect ou données corrompues (échec d'authentification).",
+    L"Échec de décompression de l'archive ; les données sont peut-être endommagées.",
+    L"Échec du contrôle d'intégrité AONT ; fragments incompatibles ou corrompus.",
+    L"Échec de décodage Reed-Solomon. Vérifiez l'intégrité et la cohérence des fragments.",
+    L"Opération annulée.",
+    L"Chemin d'archive non sûr détecté ; extraction bloquée.",
+    L"Échec de l'opération cryptographique. Vérifiez les paramètres.",
+    L"Format de fichier non valide ou corrompu.",
+    L"Le fichier cible existe déjà.",
+    L"Erreur interne. Veuillez réessayer.",
+
+    // Progress & completion messages
+    L"Traitement en cours, veuillez patienter...",
+    L"Un fragment dépasse 4 Go, en attente de confirmation...",
+    L"Fractionnement terminé ! Fragments créés : ",
+    L" (env. ",
+    L" chacun).",
+    L" Fichier de clé : ",
+    L" Fragments de clé créés : ",
+    L".",
+    L"Restauration réussie ! « ",
+    L" » restauré dans ",
+    L" (fragments utilisés : ",
+    L").",
+    L"Restauration autonome de la clé réussie (",
+    L"-sur-",
+    L") ! Enregistré dans : ",
+    L"Clé restaurée automatiquement dans : ",
+    L"Fractionnement rapide via le menu contextuel (3/5 sans chiffrement), démarrage...",
+    L"Menu contextuel global Windows enregistré (HKLM).",
+    L"Menu contextuel global Windows supprimé.",
+
+    // Verification messages
+    L"Vérification terminée pour « ",
+    L" » : ",
+    L" fragments valides (SHA-256)",
+    L", aucun fragment corrompu.",
+    L", corrompus : ",
+    L" !",
+    L"Aucun fichier fragment vérifiable trouvé dans le chemin sélectionné.",
+
+    L"Vérification terminée : fragments de clé trouvés : ",
+    L", valides (SHA-256) : ",
+    L"",
+    L", aucun fragment corrompu.",
+    L", corrompus : ",
+    L" !",
+    L"Aucun fragment de clé vérifiable trouvé dans le chemin sélectionné.",
+
+    // Scan results
+    L"Analyse terminée : groupes de fragments d'archive trouvés : ",
+    L".",
+    L"Analyse terminée : groupes de fragments de clé trouvés : ",
+    L".",
+    L"Éléments ajoutés depuis le menu contextuel à la liste : ",
+    L".",
+
+    // Group listbox formatting fragments
+    L"Valides ",
+    L"/",
+    L" [Restaurable]",
+    L" [Insuffisants]",
+    L"ID clé : ",
+    L"   Seuil : ",
+    L"   Valides : ",
+    L"   → Prêt à restaurer la clé",
+    L"   → Fragments de clé insuffisants",
+    L"ID archive : ",
+    L"   Comp. : ",
+    L"   Taille frag. : ",
+    L"Valides : ",
+    L"   Manquants : ",
+    L"",
+    L"   [Corrompus ignorés : ",
+    L"   → Prêt à restaurer",
+    L"   → Fragments valides insuffisants",
+    L"archive",
+};
+
+constexpr LangStrings kDeStrings = {
+    ActiveLang::DeDE,
+
+    // Header
+    L"Über",
+    L"Sprache",
+    L"Systemsprache",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
+    kLangMenuRuRU,
+    kLangMenuEsES,
+
+    // About dialog
+    L"Über SSStorage",
+    L"Version: ",
+    L"Architektur: ",
+    L"Autor: @bg2foa",
+    L"GitHub-Repository: ",
+    L"OK",
+
+    // Tabs
+    L"Aufteilen",
+    L"Wiederherst.",
+    L"Schlüssel",
+
+    // Common
+    L"Ausgabeordner",
+    L"Durchsuchen...",
+    L"Leeren",
+    L"Bereit. Dateien/Ordner hierher ziehen oder auf Hinzufügen klicken.",
+
+    // Split tab
+    L"1. Aufzuteilende Dateien / Ordner (Drag & Drop)",
+    L"Dateien...",
+    L"Ordner...",
+    L"Entf.",
+    L"2. Aufteilung und Komprimierung (2 – 255 Shards)",
+    L"Vorlage",
+    {
+        L"3 / 5 (Empfohlen · 2 Verluste tolerierbar)",
+        L"2 / 3 (Doppelte Sicherung · 1 Verlust)",
+        L"4 / 7 (Ausgewogene Fehlertoleranz)",
+        L"5 / 9 (Hohe Fehlertoleranz)",
+        L"10 / 16 (Empfohlen für große Dateien)",
+        L"20 / 64 (Verteilte Kaltlagerung)",
+        L"Benutzerdefiniert",
+    },
+    L"Min. (K)",
+    L"Gesamt (N)",
+    L"Komprimierung",
+    {
+        L"Standard (MSZIP / DEFLATE)",
+        L"Schnell (XPRESS-Huffman)",
+        L"Maximal (LZMS)",
+        L"Keine (nur TAR)",
+    },
+    L"3. Verschlüsselung und Schlüsselmodus (optional)",
+    L"Verschlüsselung",
+    {
+        L"Keine (nur AONT + Reed-Solomon)",
+        L"Passwort (Argon2id + AES-256-GCM)",
+        L"Einzelne Schlüsseldatei (*.ssskey)",
+        L"Schlüssel-Shards (*.ssskey.001 ... 2–64)",
+    },
+    L"Passwort",
+    L"Bestätigen",
+    L"KDF-Profil",
+    {
+        L"Standard (64 MB, t=3, p=2)",
+        L"Hoch (256 MB, t=4, p=2)",
+        L"Schnell (16 MB, t=2, p=2)",
+    },
+    L"Schlüsseldatei",
+    L"Wählen...",
+    L"Schlüsselordner",
+    L"Schlüssel Kₖ",
+    L"Schlüssel Nₖ",
+    L"Zusätzliche .ssskey-Sicherung speichern",
+    L"Aufteilung starten",
+
+    // Restore files tab
+    L"1. Ordner oder Shard wählen (autom. *.sss suchen)",
+    L"Scannen",
+    L"Hinzufügen...",
+    L"Ordner prüfen",
+    L"2. Gefundene Shard-Gruppen (nach Archiv-UUID)",
+    L"3. Wiederherstellungseinstellungen",
+    L"Passwort",
+    L"Schlüsseldatei",
+    L".ssskey wählen",
+    L"Schlüssel-Shards",
+    L".ssskey.* wählen",
+    L"Dateien wiederherstellen",
+    L"Noch keine Shard-Dateien gescannt.",
+    L"Keine gültigen SSStorage-Shards (*.sss) gefunden.",
+    L"Keine Shard-Gruppe ausgewählt.",
+    L"Der gewählte Pfad existiert nicht.",
+
+    // Key restore tab
+    L"1. Ordner oder Schlüssel-Shard wählen (autom. *.ssskey.*)",
+    L"2. Gefundene Schlüsselgruppen (nach Key-Set-UUID)",
+    L"3. Schlüssel wiederherstellen (.ssskey)",
+    L"Schlüssel wiederherstellen (.ssskey)",
+    L"Noch keine Schlüssel-Shards gescannt (.ssskey.001 ...).",
+    L"Keine gültigen Schlüssel-Shards gefunden (*.ssskey.001 ...).",
+    L"Der gewählte Pfad existiert nicht.",
+
+    // Encryption & compression short labels
+    L"Keine (AONT + Shards)",
+    L"Passwort (Argon2id + AES-256-GCM)",
+    L"Einzelner Schlüssel (.ssskey)",
+    L"Schlüssel-Shards (.ssskey.001...)",
+    {
+        L"Keine",
+        L"Schnell (XPRESS)",
+        L"Standard (MSZIP)",
+        L"Maximal (LZMS)",
+        L"Unbekannt",
+    },
+
+    // Dialog titles
+    L"Dateien zum Aufteilen auswählen",
+    L"Ordner zum Aufteilen auswählen",
+    L"Speicherort für einzelne Schlüsseldatei (.ssskey) wählen",
+    L"Ausgabeordner für Schlüssel-Shards wählen",
+    L"Ordner mit *.sss-Shards auswählen",
+    L".sss-Shard-Dateien hinzufügen",
+    L".ssskey-Schlüsseldatei auswählen",
+    L"Ordner mit .ssskey.*-Schlüssel-Shards auswählen",
+    L"Ausgabeordner für Wiederherstellung wählen",
+    L"Ordner mit *.ssskey.*-Schlüssel-Shards auswählen",
+    L"Eine .ssskey.*-Datei zur Ordnersuche auswählen",
+    L"Wiederhergestellte Schlüsseldatei speichern",
+
+    // File dialog filters
+    L"SSStorage-Shards (*.sss*)",
+    L"SSStorage-Schlüsseldatei (*.ssskey)",
+    L"SSStorage-Schlüsseldateien (*.ssskey;*.ssskey.*)",
+    L"SSStorage-Schlüssel-Shards (*.ssskey.*)",
+    L"Alle Dateien (*.*)",
+
+    // Status & validation messages
+    L"Die Shard-Anzahl darf nur Ziffern (0-9) enthalten.",
+    L"Das Passwort darf nur ASCII-Buchstaben, Ziffern und übliche Zeichen enthalten.",
+    L"Gesamtanzahl der Shards (N) muss zwischen 2 und 255 liegen.",
+    L"Mindestanzahl der Shards (K) muss zwischen 2 und 255 liegen.",
+    L"Mindestanzahl (K) muss kleiner oder gleich Gesamtanzahl (N) sein.",
+    L"Gesamtanzahl der Schlüssel-Shards (Nk) muss zwischen 2 und 64 liegen.",
+    L"Mindestanzahl der Schlüssel-Shards (Kk) muss zwischen 2 und 64 liegen.",
+    L"Schlüssel-Mindestanzahl (Kk) muss <= Gesamtanzahl (Nk) sein.",
+    L"Fügen Sie zuerst mindestens eine Datei oder einen Ordner hinzu.",
+    L"Geben Sie einen Ausgabeordner an.",
+    L"Geben Sie ein Verschlüsselungspasswort ein.",
+    L"Die Passwörter stimmen nicht überein.",
+    L"Geben Sie einen Speicherpfad für die .ssskey-Datei an.",
+    L"Scannen und wählen Sie zuerst eine Shard-Gruppe aus.",
+    L"Nicht genügend gültige Shards in der gewählten Gruppe vorhanden.",
+    L"Wählen Sie eine .ssskey-Datei oder einen Ordner mit .ssskey.*-Shards.",
+    L"Die gewählte Schlüsseldatei (.ssskey) existiert nicht.",
+    L"Der gewählte Ordner für Schlüssel-Shards existiert nicht.",
+    L"Im gewählten Ordner wurden keine Schlüssel-Shards gefunden.",
+    L"Im gewählten Pfad wurden keine gültigen Schlüssel-Shards gefunden.",
+    L"Nicht genügend gültige Schlüssel-Shards für den Schwellenwert.",
+    L"Die gewählten Schlüssel-Shards passen nicht zu dieser Shard-Gruppe.",
+    L"Wählen Sie zuerst einen Ordner oder eine Shard-Datei zum Prüfen.",
+    L"Wählen Sie zuerst einen Ordner oder Schlüssel-Shard zum Prüfen.",
+    L"Scannen und wählen Sie zuerst eine Schlüssel-Shard-Gruppe aus.",
+    L"Geben Sie den Ausgabepfad für die .ssskey-Datei an.",
+    L"Der Ausgabepfad darf kein vorhandener Ordner sein; geben Sie eine .ssskey-Datei an.",
+    L"Der gewählte Ausgabeordner existiert nicht.",
+    L"Der gewählte Pfad existiert nicht.",
+    L"Im gewählten Ordner wurden keine Shard-Dateien gefunden.",
+    L"Im gewählten Pfad wurden keine gültigen Shard-Dateien gefunden.",
+    L"In den gewählten Dateien wurden keine gültigen Shards gefunden.",
+    L"Kontextmenü nicht geändert (Admin-Abfrage wurde möglicherweise abgebrochen).",
+    L"Vorgang fehlgeschlagen. Bitte prüfen Sie Dateien und Einstellungen.",
+    L"Ungültige Eingabeparameter. Bitte überprüfen Sie Ihre Angaben.",
+    L"Erforderliche Datei oder Ordner nicht gefunden.",
+    L"E/A-Fehler. Bitte prüfen Sie Ordnerrechte oder Speicherplatz.",
+    L"Nicht genügend gültige Shards für die Wiederherstellung.",
+    L"Beschädigter Shard erkannt oder SHA-256-Prüfsumme stimmt nicht überein.",
+    L"Die gewählten Shards gehören nicht zum selben Archiv oder Schlüsselsatz.",
+    L"Ungültiges Passwort oder Schlüssel bzw. nicht passend zu dieser Gruppe.",
+    L"Falsches Passwort/Schlüssel oder beschädigte Daten (Authentifizierung fehlgeschlagen).",
+    L"Entpacken des Archivs fehlgeschlagen; Daten möglicherweise beschädigt.",
+    L"AONT-Integritätsprüfung fehlgeschlagen; Shards inkonsistent oder beschädigt.",
+    L"Reed-Solomon-Wiederherstellung fehlgeschlagen. Prüfen Sie die Shard-Integrität.",
+    L"Vorgang abgebrochen.",
+    L"Unsicherer Archivpfad erkannt; Extraktion blockiert.",
+    L"Kryptografischer Vorgang fehlgeschlagen. Bitte Parameter prüfen.",
+    L"Ungültiges oder beschädigtes Dateiformat.",
+    L"Zieldatei existiert bereits.",
+    L"Interner Fehler. Bitte versuchen Sie es erneut.",
+
+    // Progress & completion messages
+    L"Wird verarbeitet, bitte warten...",
+    L"Einzelner Shard über 4 GB, warte auf Bestätigung...",
+    L"Aufteilung abgeschlossen! Erstellte Shard-Dateien: ",
+    L" (je ca. ",
+    L").",
+    L" Schlüsseldatei: ",
+    L" Erstellte Schlüssel-Shards: ",
+    L".",
+    L"Wiederherstellung erfolgreich! \"",
+    L"\" wiederhergestellt unter ",
+    L" (verwendete Shards: ",
+    L").",
+    L"Schlüssel wiederhergestellt (",
+    L"-von-",
+    L")! Gespeichert unter: ",
+    L"Automatisch wiederhergestellter Schlüssel gespeichert unter: ",
+    L"Schnelle Aufteilung über Kontextmenü (3/5 unverschlüsselt), starte...",
+    L"Globales Windows-Kontextmenü registriert (HKLM).",
+    L"Globales Windows-Kontextmenü entfernt.",
+
+    // Verification messages
+    L"Prüfung abgeschlossen für \"",
+    L"\": ",
+    L" Shards SHA-256-geprüft",
+    L", keine beschädigten Shards.",
+    L", beschädigt: ",
+    L"!",
+    L"Keine prüfbaren Shard-Dateien im gewählten Pfad gefunden.",
+
+    L"Prüfung abgeschlossen: Schlüssel-Shards im Ordner: ",
+    L", SHA-256-geprüft: ",
+    L"",
+    L", keine beschädigten Shards.",
+    L", beschädigt: ",
+    L"!",
+    L"Keine prüfbaren Schlüssel-Shards im gewählten Pfad gefunden.",
+
+    // Scan results
+    L"Scan abgeschlossen: Gefundene Archiv-Shard-Gruppen: ",
+    L".",
+    L"Scan abgeschlossen: Gefundene Schlüssel-Shard-Gruppen: ",
+    L".",
+    L"Aus dem Kontextmenü zur Liste hinzugefügte Elemente: ",
+    L".",
+
+    // Group listbox formatting fragments
+    L"Gültig ",
+    L"/",
+    L" [Wiederherstellbar]",
+    L" [Zu wenige]",
+    L"Key-Set-ID: ",
+    L"   Schwelle: ",
+    L"   Gültig: ",
+    L"   → Schlüssel wiederherstellbar",
+    L"   → Zu wenige Schlüssel-Shards",
+    L"Archiv-ID: ",
+    L"   Komp.: ",
+    L"   Shard-Größe: ",
+    L"Gültige Shards: ",
+    L"   Fehlend: ",
+    L"",
+    L"   [Beschädigt übersprungen: ",
+    L"   → Wiederherstellbar",
+    L"   → Zu wenige gültige Shards",
+    L"archiv",
+};
+
+constexpr LangStrings kJaStrings = {
+    ActiveLang::JaJP,
+
+    // Header
+    L"バージョン情報",
+    L"言語",
+    L"システム設定に従う",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
+    kLangMenuRuRU,
+    kLangMenuEsES,
+
+    // About dialog
+    L"SSStorage について",
+    L"バージョン：",
+    L"アーキテクチャ：",
+    L"作者：@bg2foa",
+    L"GitHub リポジトリ：",
+    L"OK",
+
+    // Tabs
+    L"分割",
+    L"ファイル復元",
+    L"鍵復元",
+
+    // Common
+    L"出力先フォルダー",
+    L"参照...",
+    L"クリア",
+    L"準備完了。ファイルやフォルダーをウィンドウにドラッグ＆ドロップするか、追加ボタンを押してください。",
+
+    // Split tab
+    L"1. 分割するファイル / フォルダー（ドラッグ＆ドロップ対応）",
+    L"ファイル追加...",
+    L"フォルダー追加...",
+    L"削除",
+    L"2. 分割と圧縮の設定（2 ～ 255 シャード）",
+    L"プリセット",
+    {
+        L"3 / 5（推奨・2 個まで紛失許容）",
+        L"2 / 3（二重バックアップ・1 個まで許容）",
+        L"4 / 7（バランス耐障害）",
+        L"5 / 9（高耐障害）",
+        L"10 / 16（大容量ファイル向け）",
+        L"20 / 64（分散コールドストレージ）",
+        L"カスタム",
+    },
+    L"最小復元数 K",
+    L"分割数 N",
+    L"圧縮方式",
+    {
+        L"標準圧縮（MSZIP / DEFLATE）",
+        L"高速圧縮（XPRESS-Huffman）",
+        L"高圧縮（LZMS）",
+        L"無圧縮（TAR のみ）",
+    },
+    L"3. 暗号化と鍵形式（任意）",
+    L"暗号化方式",
+    {
+        L"暗号化なし（AONT + Reed-Solomon 分割のみ）",
+        L"パスワード暗号化（Argon2id + AES-256-GCM）",
+        L"単一鍵ファイル（*.ssskey）",
+        L"分散鍵ファイル（*.ssskey.001 ... 2 ～ 64 片）",
+    },
+    L"パスワード",
+    L"確認入力",
+    L"鍵導出強度",
+    {
+        L"標準（64 MB, t=3, p=2）",
+        L"高強度（256 MB, t=4, p=2）",
+        L"高速（16 MB, t=2, p=2）",
+    },
+    L"鍵ファイル",
+    L"選択...",
+    L"鍵フォルダー",
+    L"鍵復元数 Kₖ",
+    L"鍵分割数 Nₖ",
+    L"単体の .ssskey バックアップも保存する",
+    L"分割を開始",
+
+    // Restore files tab
+    L"1. フォルダーまたはシャードを選択（同階層の *.sss を自動検索）",
+    L"スキャン",
+    L"シャード追加...",
+    L"整合性を検証",
+    L"2. 検出されたシャードグループ（Archive UUID 別）",
+    L"3. ファイル復元設定",
+    L"パスワード",
+    L"鍵ファイル",
+    L".ssskey 選択",
+    L"鍵シャード",
+    L".ssskey.* 選択",
+    L"ファイルを復元",
+    L"シャードファイルはまだスキャンされていません。",
+    L"有効な SSStorage（*.sss）シャードが見つかりません。",
+    L"シャードグループが選択されていません。",
+    L"選択されたパスが存在しません。",
+
+    // Key restore tab
+    L"1. フォルダーまたは鍵シャードを選択（*.ssskey.* を自動検索）",
+    L"2. 検出された鍵シャードグループ（Key Set UUID 別）",
+    L"3. 鍵復元設定（.ssskey）",
+    L"鍵を復元 (.ssskey)",
+    L"鍵シャード（.ssskey.001 ...）はまだスキャンされていません。",
+    L"有効な鍵シャード（*.ssskey.001 ...）が見つかりません。",
+    L"選択されたパスが存在しません。",
+
+    // Encryption & compression short labels
+    L"暗号化なし（AONT + 分割）",
+    L"パスワード（Argon2id + AES-256-GCM）",
+    L"単一鍵ファイル（.ssskey）",
+    L"分散鍵ファイル（.ssskey.001...）",
+    {
+        L"無圧縮",
+        L"高速（XPRESS）",
+        L"標準（MSZIP）",
+        L"高圧縮（LZMS）",
+        L"不明",
+    },
+
+    // Dialog titles
+    L"分割するファイルを選択",
+    L"分割するフォルダーを選択",
+    L"単一鍵ファイル（.ssskey）の保存先を選択",
+    L"鍵シャードの出力先フォルダーを選択",
+    L"*.sss シャードを含むフォルダーを選択",
+    L".sss シャードファイルを追加",
+    L".ssskey 鍵ファイルを選択",
+    L".ssskey.* 鍵シャードのあるフォルダーを選択",
+    L"復元先フォルダーを選択",
+    L"*.ssskey.* 鍵シャードを含むフォルダーを選択",
+    L"同フォルダーを自動検索する .ssskey.* シャードを 1 つ選択",
+    L"復元した鍵ファイルを保存",
+
+    // File dialog filters
+    L"SSStorage シャード (*.sss*)",
+    L"SSStorage 鍵ファイル (*.ssskey)",
+    L"SSStorage 鍵ファイル (*.ssskey;*.ssskey.*)",
+    L"SSStorage 鍵シャード (*.ssskey.*)",
+    L"すべてのファイル (*.*)",
+
+    // Status & validation messages
+    L"シャード数には半角数字（0-9）のみ入力できます。",
+    L"パスワードには半角英数字と一般的な記号のみ使用できます。",
+    L"分割数（N）は 2 ～ 255 の範囲で指定してください。",
+    L"最小復元数（K）は 2 ～ 255 の範囲で指定してください。",
+    L"最小復元数（K）は分割数（N）以下にしてください。",
+    L"鍵分割数（Nk）は 2 ～ 64 の範囲で指定してください。",
+    L"鍵復元数（Kk）は 2 ～ 64 の範囲で指定してください。",
+    L"鍵復元数（Kk）は鍵分割数（Nk）以下にしてください。",
+    L"先に分割するファイルまたはフォルダーを追加してください。",
+    L"出力先フォルダーを指定してください。",
+    L"暗号化パスワードを入力してください。",
+    L"パスワードが一致しません。",
+    L"単一鍵ファイル（.ssskey）の保存先を指定してください。",
+    L"先にスキャンしてシャードグループを選択してください。",
+    L"選択したグループの有効シャードが不足しているため復元できません。",
+    L"復元済みの .ssskey ファイルか、.ssskey.* 鍵シャードのあるフォルダーを選択してください。",
+    L"選択された鍵ファイル（.ssskey）が存在しません。",
+    L"選択された鍵シャードフォルダーが存在しません。",
+    L"選択されたフォルダーに鍵シャードが見つかりません。",
+    L"選択されたパスに有効な鍵シャードが見つかりません。",
+    L"有効な鍵シャードが不足しており、復元閾値を満たせません。",
+    L"選択された鍵シャードは現在のシャードグループと一致しません。",
+    L"検証するフォルダーまたはシャードファイルを先に選択してください。",
+    L"検証するフォルダーまたは鍵シャードファイルを先に選択してください。",
+    L"先にスキャンして鍵シャードグループを選択してください。",
+    L"復元した .ssskey の保存先パスを指定してください。",
+    L"出力先に既存のフォルダーは指定できません。.ssskey ファイルを指定してください。",
+    L"選択された出力先フォルダーが存在しません。",
+    L"選択されたパスが存在しません。",
+    L"選択されたフォルダーにシャードファイルが見つかりません。",
+    L"選択されたパスに有効なシャードファイルが見つかりません。",
+    L"選択されたファイル群に有効なシャードファイルが見つかりません。",
+    L"右クリックメニューは変更されませんでした（管理者の承認がキャンセルされた可能性があります）。",
+    L"操作に失敗しました。ファイルと設定を確認してください。",
+    L"入力パラメーターが無効です。入力内容を確認してください。",
+    L"必要なファイルまたはフォルダーが見つかりません。",
+    L"ファイル入出力に失敗しました。アクセス権限や空き容量を確認してください。",
+    L"有効なシャードが不足しており、復元を完了できません。",
+    L"シャードの破損または SHA-256 チェックサム不一致を検出しました。",
+    L"選択されたシャードは同じアーカイブまたは鍵グループのものではありません。",
+    L"パスワードまたは鍵が無効か、このシャードグループと一致しません。",
+    L"パスワードまたは鍵が誤っているか、データが破損しています（認証失敗）。",
+    L"アーカイブの展開に失敗しました。データが破損している可能性があります。",
+    L"AONT 整合性検証に失敗しました。シャードの不整合または破損の可能性があります。",
+    L"Reed-Solomon 復元に失敗しました。シャードの整合性を確認してください。",
+    L"操作がキャンセルされました。",
+    L"安全でないアーカイブパスを検出したため、展開を中止しました。",
+    L"暗号処理に失敗しました。入力パラメーターを確認してください。",
+    L"ファイル形式が無効か破損しています。",
+    L"対象ファイルは既に存在します。",
+    L"内部エラーが発生しました。再試行してください。",
+
+    // Progress & completion messages
+    L"処理中です。しばらくお待ちください...",
+    L"単一シャードが 4 GB を超えています。確認を待機中...",
+    L"分割が完了しました！",
+    L" 個のシャードを生成しました（各約 ",
+    L"）。",
+    L" 鍵ファイル：",
+    L" 鍵シャードを ",
+    L" 個生成しました。",
+    L"復元が完了しました！「",
+    L"」を ",
+    L" に復元しました（使用シャード数：",
+    L"）。",
+    L"鍵の単体復元に成功しました（",
+    L"-of-",
+    L"）！保存先：",
+    L"自動復元した鍵ファイルの保存先：",
+    L"右クリックのクイック分割モード（既定 3/5・暗号化なし）を開始します...",
+    L"すべてのユーザー向けに Windows 右クリックメニュー（HKLM）を登録しました。",
+    L"グローバル Windows 右クリックメニューを削除しました。",
+
+    // Verification messages
+    L"検証完了：アーカイブ「",
+    L"」は ",
+    L" 個のシャードが SHA-256 に合格",
+    L"、破損シャードはありません。",
+    L"、破損シャード：",
+    L" 個！",
+    L"選択されたパスに検証可能なシャードファイルが見つかりません。",
+
+    L"検証完了：フォルダー内に鍵シャードが ",
+    L" 個見つかり、SHA-256 合格：",
+    L"",
+    L"、破損シャードはありません。",
+    L"、破損シャード：",
+    L" 個！",
+    L"選択されたパスに検証可能な鍵シャードファイルが見つかりません。",
+
+    // Scan results
+    L"スキャン完了：アーカイブシャードグループが ",
+    L" 件見つかりました。",
+    L"スキャン完了：鍵シャードグループが ",
+    L" 件見つかりました。",
+    L"右クリックメニューから ",
+    L" 件の項目を分割リストに追加しました。",
+
+    // Group listbox formatting fragments
+    L"有効 ",
+    L"/",
+    L" [復元可能]",
+    L" [シャード不足]",
+    L"Key Set ID: ",
+    L"   閾値: ",
+    L"   有効片: ",
+    L"   → 鍵を単体復元可能",
+    L"   → 鍵シャード不足",
+    L"アーカイブ ID: ",
+    L"   圧縮: ",
+    L"   単一サイズ: ",
+    L"有効シャード: ",
+    L"   欠損: ",
+    L"",
+    L"   [破損スキップ: ",
+    L"   → 復元条件を満たしています",
+    L"   → 有効シャード不足のため復元不可",
+    L"archive",
+};
+
+constexpr LangStrings kKoStrings = {
+    ActiveLang::KoKR,
+
+    // Header
+    L"정보",
+    L"언어",
+    L"시스템 설정",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuFrFR,
+    kLangMenuDeDE,
+    kLangMenuJaJP,
+    kLangMenuKoKR,
+    kLangMenuPtBR,
+    kLangMenuRuRU,
+    kLangMenuEsES,
+
+    // About dialog
+    L"SSStorage 정보",
+    L"버전: ",
+    L"아키텍처: ",
+    L"작성자: @bg2foa",
+    L"GitHub 저장소: ",
+    L"확인",
+
+    // Tabs
+    L"분할",
+    L"파일 복원",
+    L"키 복원",
+
+    // Common
+    L"출력 폴더",
+    L"찾아보기...",
+    L"지우기",
+    L"준비됨. 파일이나 폴더를 창에 끌어다 놓거나 추가 버튼을 클릭하세요.",
+
+    // Split tab
+    L"1. 분할할 파일 / 폴더 (드래그 앤 드롭 지원)",
+    L"파일 추가...",
+    L"폴더 추가...",
+    L"제거",
+    L"2. 분할 및 압축 설정 (2 ~ 255개 샤드)",
+    L"프리셋",
+    {
+        L"3 / 5 (권장 · 2개 손실 허용)",
+        L"2 / 3 (이중 백업 · 1개 손실 허용)",
+        L"4 / 7 (균형 잡힌 내결함성)",
+        L"5 / 9 (높은 내결함성)",
+        L"10 / 16 (대용량 파일 권장)",
+        L"20 / 64 (분산 콜드 스토리지)",
+        L"사용자 지정",
+    },
+    L"최소 복원 K",
+    L"분할 수 N",
+    L"압축 방식",
+    {
+        L"표준 압축 (MSZIP / DEFLATE)",
+        L"고속 압축 (XPRESS-Huffman)",
+        L"최대 압축 (LZMS)",
+        L"압축 없음 (TAR만)",
+    },
+    L"3. 암호화 및 키 방식 (선택 사항)",
+    L"암호화 방식",
+    {
+        L"암호화 없음 (AONT + Reed-Solomon 분할)",
+        L"비밀번호 암호화 (Argon2id + AES-256-GCM)",
+        L"단일 키 파일 (*.ssskey)",
+        L"분할 키 파일 (*.ssskey.001 ... 2 ~ 64개)",
+    },
+    L"비밀번호",
+    L"확인",
+    L"KDF 강도",
+    {
+        L"표준 (64 MB, t=3, p=2)",
+        L"높음 (256 MB, t=4, p=2)",
+        L"빠름 (16 MB, t=2, p=2)",
+    },
+    L"키 파일",
+    L"선택...",
+    L"키 폴더",
+    L"키 복원 Kₖ",
+    L"키 분할 Nₖ",
+    L"독립 .ssskey 백업도 함께 저장",
+    L"분할 시작",
+
+    // Restore files tab
+    L"1. 폴더 또는 샤드 선택 (같은 폴더의 *.sss 자동 검색)",
+    L"검색",
+    L"샤드 추가...",
+    L"폴더 무결성 검증",
+    L"2. 검색된 샤드 그룹 (Archive UUID 기준 자동 그룹화)",
+    L"3. 파일 복원 설정",
+    L"비밀번호",
+    L"키 파일",
+    L".ssskey 선택",
+    L"키 샤드",
+    L".ssskey.* 선택",
+    L"파일 복원",
+    L"아직 검색된 샤드 파일이 없습니다.",
+    L"유효한 SSStorage(*.sss) 샤드 파일을 찾을 수 없습니다.",
+    L"선택된 샤드 그룹이 없습니다.",
+    L"선택한 경로가 존재하지 않습니다.",
+
+    // Key restore tab
+    L"1. 폴더 또는 키 샤드 선택 (*.ssskey.* 자동 검색)",
+    L"2. 검색된 키 샤드 그룹 (Key Set UUID 기준 자동 그룹화)",
+    L"3. 키 복원 설정 (.ssskey)",
+    L"키 복원 (.ssskey)",
+    L"아직 검색된 키 샤드가 없습니다 (.ssskey.001 ...).",
+    L"유효한 키 샤드를 찾을 수 없습니다 (*.ssskey.001 ...).",
+    L"선택한 경로가 존재하지 않습니다.",
+
+    // Encryption & compression short labels
+    L"암호화 없음 (AONT + 분할)",
+    L"비밀번호 (Argon2id + AES-256-GCM)",
+    L"단일 키 파일 (.ssskey)",
+    L"분할 키 파일 (.ssskey.001...)",
+    {
+        L"압축 없음",
+        L"고속 (XPRESS)",
+        L"표준 (MSZIP)",
+        L"최대 (LZMS)",
+        L"알 수 없음",
+    },
+
+    // Dialog titles
+    L"분할할 파일 선택",
+    L"분할할 폴더 선택",
+    L"단일 키 파일(.ssskey) 저장 위치 선택",
+    L"키 샤드 출력 폴더 선택",
+    L"*.sss 샤드가 있는 폴더 선택",
+    L".sss 샤드 파일 추가",
+    L".ssskey 키 파일 선택",
+    L".ssskey.* 키 샤드 폴더 선택",
+    L"복원 출력 폴더 선택",
+    L"*.ssskey.* 키 샤드가 있는 폴더 선택",
+    L"같은 폴더를 자동 검색할 .ssskey.* 키 샤드 하나 선택",
+    L"복원된 키 파일 저장",
+
+    // File dialog filters
+    L"SSStorage 샤드 (*.sss*)",
+    L"SSStorage 키 파일 (*.ssskey)",
+    L"SSStorage 키 파일 (*.ssskey;*.ssskey.*)",
+    L"SSStorage 키 샤드 (*.ssskey.*)",
+    L"모든 파일 (*.*)",
+
+    // Status & validation messages
+    L"샤드 개수는 숫자(0-9)만 입력할 수 있습니다.",
+    L"비밀번호는 영문자, 숫자 및 일반 특수문자만 사용할 수 있습니다.",
+    L"파일 분할 수(N)는 2 ~ 255 사이여야 합니다.",
+    L"최소 복원 수(K)는 2 ~ 255 사이여야 합니다.",
+    L"최소 복원 수(K)는 파일 분할 수(N) 이하여야 합니다.",
+    L"키 분할 수(Nk)는 2 ~ 64 사이여야 합니다.",
+    L"키 복원 수(Kk)는 2 ~ 64 사이여야 합니다.",
+    L"키 복원 수(Kk)는 키 분할 수(Nk) 이하여야 합니다.",
+    L"먼저 분할할 파일 또는 폴더를 추가하세요.",
+    L"출력 폴더를 지정하세요.",
+    L"암호화 비밀번호를 입력하세요.",
+    L"비밀번호가 일치하지 않습니다.",
+    L"단일 키 파일(.ssskey) 저장 경로를 지정하세요.",
+    L"먼저 검색하여 샤드 그룹을 선택하세요.",
+    L"선택한 그룹에 유효한 샤드가 부족하여 복원할 수 없습니다.",
+    L"복원된 .ssskey 파일 또는 .ssskey.* 키 샤드 폴더를 선택하세요.",
+    L"선택한 키 파일(.ssskey)이 존재하지 않습니다.",
+    L"선택한 키 샤드 폴더가 존재하지 않습니다.",
+    L"선택한 폴더에서 키 샤드 파일을 찾을 수 없습니다.",
+    L"선택한 경로에서 유효한 키 샤드 파일을 찾을 수 없습니다.",
+    L"키 복원 임계값을 충족하기에 유효한 키 샤드가 부족합니다.",
+    L"선택한 키 샤드가 현재 샤드 그룹과 일치하지 않습니다.",
+    L"검증할 폴더 또는 샤드 파일을 먼저 선택하세요.",
+    L"검증할 폴더 또는 키 샤드 파일을 먼저 선택하세요.",
+    L"먼저 검색하여 키 샤드 그룹을 선택하세요.",
+    L"복원된 .ssskey 저장 경로를 지정하세요.",
+    L"출력 경로는 기존 폴더일 수 없습니다. .ssskey 파일 경로를 지정하세요.",
+    L"선택한 출력 폴더가 존재하지 않습니다.",
+    L"선택한 경로가 존재하지 않습니다.",
+    L"선택한 폴더에서 샤드 파일을 찾을 수 없습니다.",
+    L"선택한 경로에서 유효한 샤드 파일을 찾을 수 없습니다.",
+    L"선택한 파일에서 유효한 샤드 파일을 찾을 수 없습니다.",
+    L"우클릭 메뉴가 변경되지 않았습니다 (관리자 승인이 취소되었을 수 있습니다).",
+    L"작업에 실패했습니다. 파일과 설정을 확인하세요.",
+    L"입력 매개변수가 유효하지 않습니다. 입력 내용을 확인하세요.",
+    L"필요한 파일 또는 폴더를 찾을 수 없습니다.",
+    L"파일 입출력에 실패했습니다. 폴더 권한이나 디스크 공간을 확인하세요.",
+    L"복원을 완료하기에 유효한 샤드가 부족합니다.",
+    L"손상된 샤드가 감지되었거나 SHA-256 체크섬이 일치하지 않습니다.",
+    L"선택한 샤드가 동일한 아카이브 또는 키 그룹에 속하지 않습니다.",
+    L"비밀번호 또는 키가 유효하지 않거나 현재 그룹과 일치하지 않습니다.",
+    L"비밀번호/키가 잘못되었거나 데이터가 손상되어 인증에 실패했습니다.",
+    L"아카이브 압축 해제에 실패했습니다. 데이터가 손상되었을 수 있습니다.",
+    L"AONT 무결성 검증에 실패했습니다. 샤드가 일치하지 않거나 손상되었을 수 있습니다.",
+    L"Reed-Solomon 복원에 실패했습니다. 샤드 무결성과 일관성을 확인하세요.",
+    L"작업이 취소되었습니다.",
+    L"안전하지 않은 아카이브 경로가 감지되어 추출이 차단되었습니다.",
+    L"암호화 작업에 실패했습니다. 입력 매개변수를 확인하세요.",
+    L"파일 형식이 잘못되었거나 손상되었습니다.",
+    L"대상 파일이 이미 존재합니다.",
+    L"내부 오류가 발생했습니다. 다시 시도하세요.",
+
+    // Progress & completion messages
+    L"처리 중입니다. 잠시만 기다려 주세요...",
+    L"단일 샤드가 4 GB를 초과하여 사용자 확인을 기다리는 중...",
+    L"분할 완료! 샤드 파일 ",
+    L"개 생성 (각 약 ",
+    L").",
+    L" 키 파일: ",
+    L" 키 샤드 ",
+    L"개 생성.",
+    L"복원 성공! \"",
+    L"\" 항목을 ",
+    L"(으)로 복원했습니다 (사용 샤드: ",
+    L"개).",
+    L"독립 키 복원 성공 (",
+    L"-of-",
+    L")! 저장 위치: ",
+    L"자동 복원된 키 파일 저장 위치: ",
+    L"우클릭 빠른 분할 모드(기본 3/5, 암호화 없음)를 시작합니다...",
+    L"모든 사용자용 Windows 우클릭 메뉴(HKLM)를 등록했습니다.",
+    L"전역 Windows 우클릭 메뉴를 제거했습니다.",
+
+    // Verification messages
+    L"검증 완료: 아카이브 \"",
+    L"\": ",
+    L"개 샤드 SHA-256 통과",
+    L", 손상된 샤드 없음.",
+    L", 손상 감지: ",
+    L"개!",
+    L"선택한 경로에서 검증 가능한 샤드 파일을 찾을 수 없습니다.",
+
+    L"검증 완료: 폴더에서 키 샤드 ",
+    L"개 발견, SHA-256 통과 ",
+    L"개",
+    L", 손상된 샤드 없음.",
+    L", 손상 감지: ",
+    L"개!",
+    L"선택한 경로에서 검증 가능한 키 샤드 파일을 찾을 수 없습니다.",
+
+    // Scan results
+    L"스캔 완료: 아카이브 샤드 그룹 ",
+    L"개를 찾았습니다.",
+    L"스캔 완료: 키 샤드 그룹 ",
+    L"개를 찾았습니다.",
+    L"우클릭 메뉴에서 ",
+    L"개 항목을 분할 목록에 추가했습니다.",
+
+    // Group listbox formatting fragments
+    L"유효 ",
+    L"/",
+    L" [복원 가능]",
+    L" [샤드 부족]",
+    L"Key Set ID: ",
+    L"   임계값: ",
+    L"   유효 샤드: ",
+    L"   → 독립 키 복원 가능",
+    L"   → 키 샤드 부족",
+    L"아카이브 ID: ",
+    L"   압축: ",
+    L"   단일 크기: ",
+    L"유효 샤드: ",
+    L"   누락: ",
+    L"",
+    L"   [손상 건너뜀: ",
+    L"   → 복원 조건 충족",
+    L"   → 유효 샤드 부족으로 복원 불가",
+    L"archive",
+};
+
 constexpr const wchar_t* kRegPrefsKey = L"Software\\SecureShardStorage";
 constexpr const wchar_t* kRegLangVal  = L"Language";
+
+struct FontSearchCtx {
+    const wchar_t* target;
+    bool found;
+};
+
+BOOL CALLBACK enum_font_families_cb(const LOGFONTW* lfe, const TEXTMETRICW*, DWORD, LPARAM lp) {
+    auto* ctx = reinterpret_cast<FontSearchCtx*>(lp);
+    if (lfe && ctx && _wcsicmp(lfe->lfFaceName, ctx->target) == 0) {
+        ctx->found = true;
+        return FALSE;
+    }
+    return TRUE;
+}
+
+bool has_system_font(const wchar_t* face) {
+    HDC hdc = GetDC(nullptr);
+    if (!hdc) return false;
+    LOGFONTW lf{};
+    lf.lfCharSet = DEFAULT_CHARSET;
+    FontSearchCtx ctx{face, false};
+    EnumFontFamiliesExW(hdc, &lf, enum_font_families_cb, reinterpret_cast<LPARAM>(&ctx), 0);
+    ReleaseDC(nullptr, hdc);
+    return ctx.found;
+}
 
 } // namespace
 
@@ -1057,6 +2754,24 @@ LangMode load_lang_mode() {
             if (_wcsicmp(buf, L"ru-RU") == 0 || _wcsicmp(buf, L"ru") == 0) {
                 return LangMode::RuRU;
             }
+            if (_wcsicmp(buf, L"es-ES") == 0 || _wcsicmp(buf, L"es") == 0) {
+                return LangMode::EsES;
+            }
+            if (_wcsicmp(buf, L"pt-BR") == 0 || _wcsicmp(buf, L"pt-PT") == 0 || _wcsicmp(buf, L"pt") == 0) {
+                return LangMode::PtBR;
+            }
+            if (_wcsicmp(buf, L"fr-FR") == 0 || _wcsicmp(buf, L"fr") == 0) {
+                return LangMode::FrFR;
+            }
+            if (_wcsicmp(buf, L"de-DE") == 0 || _wcsicmp(buf, L"de") == 0) {
+                return LangMode::DeDE;
+            }
+            if (_wcsicmp(buf, L"ja-JP") == 0 || _wcsicmp(buf, L"ja") == 0) {
+                return LangMode::JaJP;
+            }
+            if (_wcsicmp(buf, L"ko-KR") == 0 || _wcsicmp(buf, L"ko") == 0) {
+                return LangMode::KoKR;
+            }
             return LangMode::System;
         }
         RegCloseKey(hKey);
@@ -1071,10 +2786,20 @@ void save_lang_mode(LangMode mode) {
         return;
     }
     const wchar_t* val = L"system";
-    if (mode == LangMode::ZhCN) val = L"zh-CN";
-    else if (mode == LangMode::ZhTW) val = L"zh-TW";
-    else if (mode == LangMode::EnUS) val = L"en-US";
-    else if (mode == LangMode::RuRU) val = L"ru-RU";
+    switch (mode) {
+        case LangMode::ZhCN: val = L"zh-CN"; break;
+        case LangMode::ZhTW: val = L"zh-TW"; break;
+        case LangMode::EnUS: val = L"en-US"; break;
+        case LangMode::RuRU: val = L"ru-RU"; break;
+        case LangMode::EsES: val = L"es-ES"; break;
+        case LangMode::PtBR: val = L"pt-BR"; break;
+        case LangMode::FrFR: val = L"fr-FR"; break;
+        case LangMode::DeDE: val = L"de-DE"; break;
+        case LangMode::JaJP: val = L"ja-JP"; break;
+        case LangMode::KoKR: val = L"ko-KR"; break;
+        case LangMode::System:
+        default:             val = L"system"; break;
+    }
     RegSetValueExW(hKey, kRegLangVal, 0, REG_SZ,
                    reinterpret_cast<const BYTE*>(val),
                    static_cast<DWORD>((std::wcslen(val) + 1) * sizeof(wchar_t)));
@@ -1082,10 +2807,20 @@ void save_lang_mode(LangMode mode) {
 }
 
 ActiveLang resolve_lang(LangMode mode) {
-    if (mode == LangMode::ZhCN) return ActiveLang::ZhCN;
-    if (mode == LangMode::ZhTW) return ActiveLang::ZhTW;
-    if (mode == LangMode::EnUS) return ActiveLang::EnUS;
-    if (mode == LangMode::RuRU) return ActiveLang::RuRU;
+    switch (mode) {
+        case LangMode::ZhCN: return ActiveLang::ZhCN;
+        case LangMode::ZhTW: return ActiveLang::ZhTW;
+        case LangMode::EnUS: return ActiveLang::EnUS;
+        case LangMode::RuRU: return ActiveLang::RuRU;
+        case LangMode::EsES: return ActiveLang::EsES;
+        case LangMode::PtBR: return ActiveLang::PtBR;
+        case LangMode::FrFR: return ActiveLang::FrFR;
+        case LangMode::DeDE: return ActiveLang::DeDE;
+        case LangMode::JaJP: return ActiveLang::JaJP;
+        case LangMode::KoKR: return ActiveLang::KoKR;
+        case LangMode::System:
+        default: break;
+    }
 
     LANGID lid = GetUserDefaultUILanguage();
     WORD pri = PRIMARYLANGID(lid);
@@ -1098,9 +2833,13 @@ ActiveLang resolve_lang(LangMode mode) {
         }
         return ActiveLang::ZhCN;
     }
-    if (pri == LANG_RUSSIAN) {
-        return ActiveLang::RuRU;
-    }
+    if (pri == LANG_RUSSIAN)    return ActiveLang::RuRU;
+    if (pri == LANG_SPANISH)    return ActiveLang::EsES;
+    if (pri == LANG_PORTUGUESE) return ActiveLang::PtBR;
+    if (pri == LANG_FRENCH)     return ActiveLang::FrFR;
+    if (pri == LANG_GERMAN)     return ActiveLang::DeDE;
+    if (pri == LANG_JAPANESE)   return ActiveLang::JaJP;
+    if (pri == LANG_KOREAN)     return ActiveLang::KoKR;
     return ActiveLang::EnUS;
 }
 
@@ -1110,8 +2849,27 @@ const LangStrings& get_strings(ActiveLang lang) {
         case ActiveLang::ZhTW: return kZhTwStrings;
         case ActiveLang::EnUS: return kEnStrings;
         case ActiveLang::RuRU: return kRuStrings;
+        case ActiveLang::EsES: return kEsStrings;
+        case ActiveLang::PtBR: return kPtStrings;
+        case ActiveLang::FrFR: return kFrStrings;
+        case ActiveLang::DeDE: return kDeStrings;
+        case ActiveLang::JaJP: return kJaStrings;
+        case ActiveLang::KoKR: return kKoStrings;
     }
     return kZhStrings;
 }
 
+const wchar_t* ui_font_family_for_lang(ActiveLang lang) {
+    if (lang == ActiveLang::KoKR) {
+        if (has_system_font(L"Malgun Gothic")) return L"Malgun Gothic";
+        if (has_system_font(L"Gulim")) return L"Gulim";
+    } else if (lang == ActiveLang::JaJP) {
+        if (has_system_font(L"Yu Gothic UI")) return L"Yu Gothic UI";
+        if (has_system_font(L"Meiryo UI")) return L"Meiryo UI";
+    }
+    if (has_system_font(L"Microsoft YaHei UI")) return L"Microsoft YaHei UI";
+    return L"Segoe UI";
+}
+
 } // namespace sss::gui
+

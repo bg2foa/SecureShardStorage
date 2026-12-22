@@ -10,6 +10,12 @@ enum class LangMode {
     ZhTW   = 2, // 繁體中文
     EnUS   = 3, // English
     RuRU   = 4, // Русский
+    EsES   = 5, // Español
+    PtBR   = 6, // Português
+    FrFR   = 7, // Français
+    DeDE   = 8, // Deutsch
+    JaJP   = 9, // 日本語
+    KoKR   = 10, // 한국어
 };
 
 enum class ActiveLang {
@@ -17,6 +23,12 @@ enum class ActiveLang {
     ZhTW = 1,
     EnUS = 2,
     RuRU = 3,
+    EsES = 4,
+    PtBR = 5,
+    FrFR = 6,
+    DeDE = 7,
+    JaJP = 8,
+    KoKR = 9,
 };
 
 struct LangStrings {
@@ -29,13 +41,20 @@ struct LangStrings {
     const wchar_t* lang_zh_cn;
     const wchar_t* lang_zh_tw;
     const wchar_t* lang_en;
+    const wchar_t* lang_fr;
+    const wchar_t* lang_de;
+    const wchar_t* lang_ja;
+    const wchar_t* lang_kr;
+    const wchar_t* lang_pt;
     const wchar_t* lang_ru;
+    const wchar_t* lang_es;
 
     // About dialog
     const wchar_t* about_title;
     const wchar_t* about_version_prefix;
     const wchar_t* about_arch_prefix;
     const wchar_t* about_author;
+    const wchar_t* about_repo_prefix;
     const wchar_t* about_ok;
 
     // Tabs
@@ -103,11 +122,12 @@ struct LangStrings {
     const wchar_t* krst_empty_info;
     const wchar_t* krst_path_missing_info;
 
-    // Encryption mode short labels (for Restore group listbox)
+    // Encryption & compression short labels (for Restore group listbox / info)
     const wchar_t* enc_short_none;
     const wchar_t* enc_short_pass;
     const wchar_t* enc_short_single;
     const wchar_t* enc_short_sharded;
+    const wchar_t* comp_short_labels[5]; // Store, Fast, Standard, Max, Unknown
 
     // Dialog titles
     const wchar_t* dlg_pick_split_files;
@@ -255,5 +275,6 @@ LangMode load_lang_mode();
 void save_lang_mode(LangMode mode);
 ActiveLang resolve_lang(LangMode mode);
 const LangStrings& get_strings(ActiveLang lang);
+const wchar_t* ui_font_family_for_lang(ActiveLang lang);
 
 } // namespace sss::gui

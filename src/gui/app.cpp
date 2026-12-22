@@ -210,8 +210,8 @@ bool has_trailing_punct(const std::wstring& s) {
 
 std::wstring ensure_error_punct(std::wstring msg, ActiveLang lang) {
     if (msg.empty()) return get_strings(lang).err_generic;
-    const bool is_zh = (lang == ActiveLang::ZhCN || lang == ActiveLang::ZhTW);
-    if (!has_trailing_punct(msg)) msg.push_back(is_zh ? L'。' : L'.');
+    const bool use_cjk_period = (lang == ActiveLang::ZhCN || lang == ActiveLang::ZhTW || lang == ActiveLang::JaJP);
+    if (!has_trailing_punct(msg)) msg.push_back(use_cjk_period ? L'。' : L'.');
     return msg;
 }
 
@@ -328,6 +328,90 @@ std::wstring localize_progress_stage(const std::wstring& stage, ActiveLang lang)
         if (stage == L"Extracting TAR") return L"Безопасное извлечение TAR...";
         return stage;
     }
+    if (lang == ActiveLang::EsES) {
+        if (stage == L"Compressing") return L"Comprimiendo datos...";
+        if (stage == L"Decompressing") return L"Descomprimiendo datos...";
+        if (stage == L"Encrypting") return L"Cifrando datos...";
+        if (stage == L"Decrypting") return L"Descifrando datos...";
+        if (stage == L"AONT Transform") return L"Aplicando transformación AONT...";
+        if (stage == L"AONT Invert") return L"Invirtiendo transformación AONT...";
+        if (stage == L"RS Encoding") return L"Generando fragmentos Reed-Solomon...";
+        if (stage == L"RS Decoding") return L"Reconstruyendo Reed-Solomon...";
+        if (stage == L"Restoring Key") return L"Restaurando clave...";
+        if (stage == L"Packing TAR") return L"Empaquetando archivo TAR...";
+        if (stage == L"Extracting TAR") return L"Extrayendo archivos de forma segura...";
+        return stage;
+    }
+    if (lang == ActiveLang::PtBR) {
+        if (stage == L"Compressing") return L"Compactando dados...";
+        if (stage == L"Decompressing") return L"Descompactando dados...";
+        if (stage == L"Encrypting") return L"Criptografando dados...";
+        if (stage == L"Decrypting") return L"Descriptografando dados...";
+        if (stage == L"AONT Transform") return L"Aplicando transformação AONT...";
+        if (stage == L"AONT Invert") return L"Invertendo transformação AONT...";
+        if (stage == L"RS Encoding") return L"Gerando fragmentos Reed-Solomon...";
+        if (stage == L"RS Decoding") return L"Reconstruindo Reed-Solomon...";
+        if (stage == L"Restoring Key") return L"Restaurando chave...";
+        if (stage == L"Packing TAR") return L"Empacotando arquivo TAR...";
+        if (stage == L"Extracting TAR") return L"Extraindo arquivos com segurança...";
+        return stage;
+    }
+    if (lang == ActiveLang::FrFR) {
+        if (stage == L"Compressing") return L"Compression des données...";
+        if (stage == L"Decompressing") return L"Décompression des données...";
+        if (stage == L"Encrypting") return L"Chiffrement des données...";
+        if (stage == L"Decrypting") return L"Déchiffrement des données...";
+        if (stage == L"AONT Transform") return L"Transformation AONT en cours...";
+        if (stage == L"AONT Invert") return L"Inversion de la transformation AONT...";
+        if (stage == L"RS Encoding") return L"Création des fragments Reed-Solomon...";
+        if (stage == L"RS Decoding") return L"Reconstruction Reed-Solomon...";
+        if (stage == L"Restoring Key") return L"Restauration de la clé...";
+        if (stage == L"Packing TAR") return L"Création de l'archive TAR...";
+        if (stage == L"Extracting TAR") return L"Extraction sécurisée des fichiers...";
+        return stage;
+    }
+    if (lang == ActiveLang::DeDE) {
+        if (stage == L"Compressing") return L"Daten werden komprimiert...";
+        if (stage == L"Decompressing") return L"Daten werden entpackt...";
+        if (stage == L"Encrypting") return L"Daten werden verschlüsselt...";
+        if (stage == L"Decrypting") return L"Daten werden entschlüsselt...";
+        if (stage == L"AONT Transform") return L"AONT-Transformation läuft...";
+        if (stage == L"AONT Invert") return L"AONT-Umkehrung läuft...";
+        if (stage == L"RS Encoding") return L"Reed-Solomon-Shards werden erstellt...";
+        if (stage == L"RS Decoding") return L"Reed-Solomon-Wiederherstellung läuft...";
+        if (stage == L"Restoring Key") return L"Schlüssel wird wiederhergestellt...";
+        if (stage == L"Packing TAR") return L"TAR-Archiv wird erstellt...";
+        if (stage == L"Extracting TAR") return L"Dateien werden sicher extrahiert...";
+        return stage;
+    }
+    if (lang == ActiveLang::JaJP) {
+        if (stage == L"Compressing") return L"データを圧縮しています...";
+        if (stage == L"Decompressing") return L"データを展開しています...";
+        if (stage == L"Encrypting") return L"データを暗号化しています...";
+        if (stage == L"Decrypting") return L"データを復号しています...";
+        if (stage == L"AONT Transform") return L"AONT 変換を実行しています...";
+        if (stage == L"AONT Invert") return L"AONT 逆変換を実行しています...";
+        if (stage == L"RS Encoding") return L"Reed-Solomon シャードを生成しています...";
+        if (stage == L"RS Decoding") return L"Reed-Solomon 誤り訂正復元を実行しています...";
+        if (stage == L"Restoring Key") return L"分散鍵を復元しています...";
+        if (stage == L"Packing TAR") return L"TAR アーカイブを作成しています...";
+        if (stage == L"Extracting TAR") return L"ファイルを安全に復元しています...";
+        return stage;
+    }
+    if (lang == ActiveLang::KoKR) {
+        if (stage == L"Compressing") return L"데이터 압축 중...";
+        if (stage == L"Decompressing") return L"데이터 압축 해제 중...";
+        if (stage == L"Encrypting") return L"데이터 암호화 중...";
+        if (stage == L"Decrypting") return L"데이터 복호화 중...";
+        if (stage == L"AONT Transform") return L"AONT 변환 수행 중...";
+        if (stage == L"AONT Invert") return L"AONT 역변환 수행 중...";
+        if (stage == L"RS Encoding") return L"Reed-Solomon 샤드 생성 중...";
+        if (stage == L"RS Decoding") return L"Reed-Solomon 오류 복원 수행 중...";
+        if (stage == L"Restoring Key") return L"분할 키 복원 중...";
+        if (stage == L"Packing TAR") return L"TAR 아카이브 패키징 중...";
+        if (stage == L"Extracting TAR") return L"파일 안전 복원 중...";
+        return stage;
+    }
     return stage;
 }
 
@@ -438,6 +522,7 @@ private:
     HFONT font_title_ = nullptr;
     HFONT font_mono_ = nullptr;
     HFONT font_sub_ = nullptr;
+    std::wstring active_font_face_;
     HBRUSH brush_bg_ = nullptr;
     HBRUSH brush_surface_ = nullptr;
     HICON icon_app_ = nullptr;
@@ -895,12 +980,20 @@ private:
         layout_full_combo(h_split_lbl_comp_,   h_split_compress_, 500, 180);
         layout_full_combo(h_split_lbl_enc_,    h_split_encmode_, 602, 180);
 
-        // Password mode row
-        int p1_x = place_labeled_input(h_split_lbl_p1_, h_split_pass1_, L, 176, GAP_LEFT);
+        int p1_tw = measure_label_width(S10n.lbl_pass1);
         int p2_tw = measure_label_width(S10n.lbl_pass2);
-        int p2_lbl_x = R - 170 - GAP_LEFT - p2_tw;
-        if (p2_lbl_x < p1_x + 176 + 20) p2_lbl_x = p1_x + 176 + 20;
-        place_labeled_input(h_split_lbl_p2_, h_split_pass2_, p2_lbl_x, R - p2_lbl_x - GAP_LEFT - p2_tw, GAP_LEFT);
+        int p1_inp_w = 176;
+        int p2_inp_w = 170;
+        if (p1_tw + p2_tw > 112) {
+            p1_inp_w = std::clamp((450 - p1_tw - p2_tw) / 2, 110, 176);
+            p2_inp_w = p1_inp_w;
+        }
+        int p1_x = place_labeled_input(h_split_lbl_p1_, h_split_pass1_, L, p1_inp_w, GAP_LEFT);
+        int p1_right = p1_x + p1_inp_w;
+        int p2_lbl_x = R - p2_inp_w - GAP_LEFT - p2_tw;
+        if (p2_lbl_x < p1_right + 14) p2_lbl_x = p1_right + 14;
+        p2_inp_w = std::max(100, R - p2_lbl_x - GAP_LEFT - p2_tw);
+        place_labeled_input(h_split_lbl_p2_, h_split_pass2_, p2_lbl_x, p2_inp_w, GAP_LEFT);
         layout_full_combo(h_split_lbl_kdf_, h_split_kdf_, 670, 160);
         center_label_to(h_split_lbl_p1_, h_split_pass1_);
         center_label_to(h_split_lbl_p2_, h_split_pass2_);
@@ -1110,6 +1203,10 @@ private:
 
     void apply_language() {
         active_lang_ = resolve_lang(lang_mode_);
+        const wchar_t* wanted_face = ui_font_family_for_lang(active_lang_);
+        if (active_font_face_ != wanted_face) {
+            rebuild_fonts_for_lang();
+        }
         const auto& S10n = L10n();
 
         update_header_layout();
@@ -1229,23 +1326,32 @@ private:
         HMENU hMenu = CreatePopupMenu();
         if (!hMenu) return;
 
+        struct LangMenuEntry {
+            UINT cmd;
+            LangMode mode;
+            const wchar_t* label;
+        };
+        const LangMenuEntry kEntries[] = {
+            {2,  LangMode::ZhCN, S10n.lang_zh_cn},
+            {3,  LangMode::ZhTW, S10n.lang_zh_tw},
+            {4,  LangMode::EnUS, S10n.lang_en},
+            {5,  LangMode::FrFR, S10n.lang_fr},
+            {6,  LangMode::DeDE, S10n.lang_de},
+            {7,  LangMode::JaJP, S10n.lang_ja},
+            {8,  LangMode::KoKR, S10n.lang_kr},
+            {9,  LangMode::PtBR, S10n.lang_pt},
+            {10, LangMode::RuRU, S10n.lang_ru},
+            {11, LangMode::EsES, S10n.lang_es},
+        };
         constexpr UINT kCmdSystem = 1;
-        constexpr UINT kCmdZhCN   = 2;
-        constexpr UINT kCmdZhTW   = 3;
-        constexpr UINT kCmdEnUS   = 4;
-        constexpr UINT kCmdRuRU   = 5;
 
         AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::System ? MF_CHECKED : 0),
                     kCmdSystem, S10n.lang_system);
         AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::ZhCN ? MF_CHECKED : 0),
-                    kCmdZhCN, S10n.lang_zh_cn);
-        AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::ZhTW ? MF_CHECKED : 0),
-                    kCmdZhTW, S10n.lang_zh_tw);
-        AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::EnUS ? MF_CHECKED : 0),
-                    kCmdEnUS, S10n.lang_en);
-        AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::RuRU ? MF_CHECKED : 0),
-                    kCmdRuRU, S10n.lang_ru);
+        for (const auto& e : kEntries) {
+            AppendMenuW(hMenu, MF_STRING | (lang_mode_ == e.mode ? MF_CHECKED : 0),
+                        e.cmd, e.label);
+        }
 
         RECT br{};
         GetWindowRect(h_btn_lang_, &br);
@@ -1257,52 +1363,27 @@ private:
             lang_mode_ = LangMode::System;
             save_lang_mode(lang_mode_);
             apply_language();
-        } else if (cmd == kCmdZhCN) {
-            lang_mode_ = LangMode::ZhCN;
-            save_lang_mode(lang_mode_);
-            apply_language();
-        } else if (cmd == kCmdZhTW) {
-            lang_mode_ = LangMode::ZhTW;
-            save_lang_mode(lang_mode_);
-            apply_language();
-        } else if (cmd == kCmdEnUS) {
-            lang_mode_ = LangMode::EnUS;
-            save_lang_mode(lang_mode_);
-            apply_language();
-        } else if (cmd == kCmdRuRU) {
-            lang_mode_ = LangMode::RuRU;
-            save_lang_mode(lang_mode_);
-            apply_language();
+            return;
+        }
+        for (const auto& e : kEntries) {
+            if (cmd == e.cmd) {
+                lang_mode_ = e.mode;
+                save_lang_mode(lang_mode_);
+                apply_language();
+                return;
+            }
         }
     }
 
     std::wstring compress_mode_label_localized(CompressMode m) const {
-        if (active_lang_ == ActiveLang::ZhCN) return compress_mode_label(m);
-        if (active_lang_ == ActiveLang::ZhTW) {
-            switch (m) {
-                case CompressMode::Store:      return L"不壓縮";
-                case CompressMode::XpressFast: return L"快速 (XPRESS)";
-                case CompressMode::MszipStd:   return L"標準 (MSZIP)";
-                case CompressMode::LzmsMax:    return L"高壓縮 (LZMS)";
-            }
-            return L"未知";
-        }
-        if (active_lang_ == ActiveLang::RuRU) {
-            switch (m) {
-                case CompressMode::Store:      return L"Без сжатия";
-                case CompressMode::XpressFast: return L"Быстрое (XPRESS)";
-                case CompressMode::MszipStd:   return L"Стандартное (MSZIP)";
-                case CompressMode::LzmsMax:    return L"Максимальное (LZMS)";
-            }
-            return L"Неизвестно";
-        }
+        const auto& S10n = L10n();
         switch (m) {
-            case CompressMode::Store:      return L"Store (None)";
-            case CompressMode::XpressFast: return L"Fast (XPRESS)";
-            case CompressMode::MszipStd:   return L"Standard (MSZIP)";
-            case CompressMode::LzmsMax:    return L"Max (LZMS)";
+            case CompressMode::Store:      return S10n.comp_short_labels[0];
+            case CompressMode::XpressFast: return S10n.comp_short_labels[1];
+            case CompressMode::MszipStd:   return S10n.comp_short_labels[2];
+            case CompressMode::LzmsMax:    return S10n.comp_short_labels[3];
         }
-        return L"Unknown";
+        return S10n.comp_short_labels[4];
     }
 
     std::wstring encrypt_mode_label(EncryptMode m) const {
@@ -1316,28 +1397,56 @@ private:
         return L"-";
     }
 
-    void create_fonts() {
-        if (font_ui_) DeleteObject(font_ui_);
-        if (font_bold_) DeleteObject(font_bold_);
-        if (font_title_) DeleteObject(font_title_);
-        if (font_mono_) DeleteObject(font_mono_);
-        if (font_sub_) DeleteObject(font_sub_);
+    static BOOL CALLBACK apply_font_to_child_proc(HWND child, LPARAM lp) {
+        SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(lp), TRUE);
+        return TRUE;
+    }
 
-        font_ui_    = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                                  DEFAULT_PITCH, L"Microsoft YaHei UI");
-        font_bold_  = CreateFontW(-S(13), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                                  DEFAULT_PITCH, L"Microsoft YaHei UI");
-        font_title_ = CreateFontW(-S(18), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                                  DEFAULT_PITCH, L"Microsoft YaHei UI");
-        font_mono_  = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                                  FIXED_PITCH, L"Consolas");
-        font_sub_   = CreateFontW(-S(8), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-                                  OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
-                                  DEFAULT_PITCH, L"Microsoft YaHei UI");
+    void rebuild_fonts_for_lang() {
+        const wchar_t* face = ui_font_family_for_lang(active_lang_);
+        HFONT new_ui    = CreateFontW(-S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                      OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                      DEFAULT_PITCH, face);
+        HFONT new_bold  = CreateFontW(-S(13), 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                      OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                      DEFAULT_PITCH, face);
+        HFONT new_title = CreateFontW(-S(18), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                      OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                      DEFAULT_PITCH, face);
+        HFONT new_mono  = CreateFontW(-S(12), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                      OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                      FIXED_PITCH, L"Consolas");
+        HFONT new_sub   = CreateFontW(-S(8), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                      OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                      DEFAULT_PITCH, face);
+
+        HFONT old_ui    = font_ui_;
+        HFONT old_bold  = font_bold_;
+        HFONT old_title = font_title_;
+        HFONT old_mono  = font_mono_;
+        HFONT old_sub   = font_sub_;
+
+        font_ui_    = new_ui;
+        font_bold_  = new_bold;
+        font_title_ = new_title;
+        font_mono_  = new_mono;
+        font_sub_   = new_sub;
+        active_font_face_ = face;
+
+        if (font_ui_) {
+            EnumChildWindows(hwnd_, &MainWindow::apply_font_to_child_proc,
+                             reinterpret_cast<LPARAM>(font_ui_));
+        }
+
+        if (old_ui) DeleteObject(old_ui);
+        if (old_bold) DeleteObject(old_bold);
+        if (old_title) DeleteObject(old_title);
+        if (old_mono) DeleteObject(old_mono);
+        if (old_sub) DeleteObject(old_sub);
+    }
+
+    void create_fonts() {
+        rebuild_fonts_for_lang();
     }
 
     void build_controls() {
@@ -3101,12 +3210,30 @@ private:
 #else
                     const bool is64 = false;
 #endif
-                    if (active_lang_ == ActiveLang::ZhTW) {
-                        arch_str = is64 ? L"x64 (64-位元)" : L"x86 (32-位元)";
-                    } else if (active_lang_ == ActiveLang::RuRU) {
-                        arch_str = is64 ? L"x64 (64-бит)" : L"x86 (32-бит)";
-                    } else {
-                        arch_str = is64 ? L"x64 (64-bit)" : L"x86 (32-bit)";
+                    switch (active_lang_) {
+                        case ActiveLang::ZhTW:
+                            arch_str = is64 ? L"x64 (64-位元)" : L"x86 (32-位元)";
+                            break;
+                        case ActiveLang::RuRU:
+                            arch_str = is64 ? L"x64 (64-бит)" : L"x86 (32-бит)";
+                            break;
+                        case ActiveLang::EsES:
+                        case ActiveLang::PtBR:
+                        case ActiveLang::FrFR:
+                            arch_str = is64 ? L"x64 (64 bits)" : L"x86 (32 bits)";
+                            break;
+                        case ActiveLang::DeDE:
+                            arch_str = is64 ? L"x64 (64 Bit)" : L"x86 (32 Bit)";
+                            break;
+                        case ActiveLang::JaJP:
+                            arch_str = is64 ? L"x64 (64ビット)" : L"x86 (32ビット)";
+                            break;
+                        case ActiveLang::KoKR:
+                            arch_str = is64 ? L"x64 (64비트)" : L"x86 (32비트)";
+                            break;
+                        default:
+                            arch_str = is64 ? L"x64 (64-bit)" : L"x86 (32-bit)";
+                            break;
                     }
                     show_about_dialog(hwnd_, dpi_, utf8_to_wide(kVersionString), arch_str, active_lang_);
                     return 0;
@@ -3259,6 +3386,7 @@ private:
                             for (const auto& g : rst_groups_) {
                                 std::wstring line = utf8_to_wide(g.archive_name_utf8)
                                     + L"   |   " + std::to_wstring(g.k_threshold) + L"-of-" + std::to_wstring(g.n_total)
+                                    + L"   |   " + encrypt_mode_label(g.encrypt_mode)
                                     + L"   |   " + S10n.grp_valid_prefix + std::to_wstring(g.valid_indices.size())
                                     + S10n.grp_valid_suffix + std::to_wstring(g.n_total)
                                     + (g.can_restore() ? S10n.grp_restorable : S10n.grp_insufficient);
@@ -3477,6 +3605,48 @@ private:
                         + L"Осколки более 4 ГБ могут не поместиться на накопитель FAT32 и требуют больше памяти при восстановлении.\r\n"
                         + L"Продолжить разделение?\r\n(Выберите «Нет», чтобы изменить параметры, например уменьшить K)";
                     title = L"Размер осколка превышает 4 ГБ";
+                } else if (active_lang_ == ActiveLang::EsES) {
+                    msg = L"El tamaño detectado de un solo fragmento es " + format_size_human(cr->single_shard_bytes)
+                        + L", lo que supera 4 GB (esquema actual " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L").\r\n\r\n"
+                        + L"Los fragmentos de más de 4 GB no caben en unidades FAT32 y aumentan el uso de memoria al restaurar.\r\n"
+                        + L"¿Desea continuar con la división?\r\n(Seleccione «No» para ajustar los parámetros, p. ej. aumentar K)";
+                    title = L"Un fragmento supera 4 GB";
+                } else if (active_lang_ == ActiveLang::PtBR) {
+                    msg = L"Foi detectado um fragmento individual de " + format_size_human(cr->single_shard_bytes)
+                        + L", que excede 4 GB (esquema atual " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L").\r\n\r\n"
+                        + L"Fragmentos acima de 4 GB não podem ser salvos em unidades FAT32 e aumentam o uso de memória na restauração.\r\n"
+                        + L"Deseja continuar dividindo?\r\n(Escolha \"Não\" para ajustar os parâmetros, como aumentar K)";
+                    title = L"Um fragmento excede 4 GB";
+                } else if (active_lang_ == ActiveLang::FrFR) {
+                    msg = L"La taille d'un fragment est de " + format_size_human(cr->single_shard_bytes)
+                        + L", ce qui dépasse 4 Go (schéma actuel " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L").\r\n\r\n"
+                        + L"Un fragment de plus de 4 Go ne peut pas être stocké sur un lecteur FAT32 et augmente la mémoire lors de la restauration.\r\n"
+                        + L"Continuer le fractionnement ?\r\n(Choisissez « Non » pour ajuster les paramètres, p. ex. augmenter K)";
+                    title = L"Un fragment dépasse 4 Go";
+                } else if (active_lang_ == ActiveLang::DeDE) {
+                    msg = L"Einzelne Shard-Datei hat eine Größe von " + format_size_human(cr->single_shard_bytes)
+                        + L" und überschreitet 4 GB (aktuelles Schema " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L").\r\n\r\n"
+                        + L"Einzelne Shards über 4 GB können nicht auf FAT32-Laufwerken gespeichert werden und erhöhen den Speicherbedarf bei der Wiederherstellung.\r\n"
+                        + L"Aufteilung trotzdem fortsetzen?\r\n(Wählen Sie \"Nein\", um Parameter wie z. B. K anzupassen)";
+                    title = L"Einzelner Shard überschreitet 4 GB";
+                } else if (active_lang_ == ActiveLang::JaJP) {
+                    msg = L"単一シャードのサイズが " + format_size_human(cr->single_shard_bytes)
+                        + L" で、4 GB を超えています（現在の分割設定 " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L"）。\r\n\r\n"
+                        + L"4 GB を超える単一シャードは FAT32 ドライブに保存できず、復元時のメモリー使用量も増加します。\r\n"
+                        + L"このまま分割を続けますか？\r\n（「いいえ」を選ぶと、K の増加など設定を調整して再試行できます）";
+                    title = L"単一シャードが 4 GB を超えています";
+                } else if (active_lang_ == ActiveLang::KoKR) {
+                    msg = L"단일 샤드 파일 크기가 " + format_size_human(cr->single_shard_bytes)
+                        + L"로 4 GB를 초과합니다 (현재 분할 방식 " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L").\r\n\r\n"
+                        + L"4 GB를 초과하는 단일 샤드는 FAT32 저장 장치에 저장할 수 없으며 복원 시 메모리 사용량이 커집니다.\r\n"
+                        + L"그래도 분할을 계속하시겠습니까?\r\n('아니요'를 선택하면 K를 높이는 등 설정을 조정할 수 있습니다)";
+                    title = L"단일 샤드가 4 GB를 초과함";
                 } else {
                     msg = L"Detected single shard file size of " + format_size_human(cr->single_shard_bytes)
                         + L", which exceeds 4 GB (current preset " + std::to_wstring(cr->k) + L" / "
