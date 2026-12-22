@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.4.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - Regroupe automatiquement les fragments `*.sss` voisins selon leur Archive UUID de 128 bits, prend en charge plusieurs groupes et la sélection multi-dossiers, ignore automatiquement les fragments corrompus et vérifie l'intégrité SHA-256
   - Protection stricte contre la traversée de chemin Zip-Slip lors de l'extraction TAR et vérification SHA-256 interne authentifiée
 - **Double distribution (compilation statique native x64 et x86)** :
-  - **Installateur (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)** : s'installe dans `C:\Program Files\SecureShardStorage` (`Program Files (x86)` en 32 bits), se ferme automatiquement après l'installation, enregistre le menu contextuel en cascade Windows **`SecureShardStorage`** (pour les fichiers, dossiers et arrière-plans de dossiers : **Créer des fragments**, **Lancer la restauration des fichiers** et **Lancer la restauration de la clé**, ouvrant directement l'onglet correspondant, important le chemin à l'étape 1 et analysant automatiquement le dossier ; `.sss`, `.ssskey` et `.ssskey.*` prennent aussi en charge le double-clic et les actions directes), **synchronise silencieusement les 10 langues du menu contextuel via `HKCU\Software\Classes\...` sans invite UAC** lors d'un changement de langue dans l'application installée (avec rafraîchissement immédiat de l'Explorateur) et inclut un désinstallateur standard nettoyant HKLM et HKCU
+  - **Installateur (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)** : s'installe par défaut dans `C:\Program Files\bg2foa-tools\SecureShardStorage` (32 bits : `Program Files (x86)\bg2foa-tools\SecureShardStorage` ; choisir un dossier via « Parcourir... » ajoute automatiquement `\bg2foa-tools\SecureShardStorage`, tandis qu'une saisie manuelle dans le champ de chemin respecte le chemin exact), se ferme automatiquement après l'installation, enregistre le menu contextuel en cascade Windows **`SecureShardStorage`** (pour les fichiers, dossiers et arrière-plans de dossiers : **Créer des fragments**, **Lancer la restauration des fichiers** et **Lancer la restauration de la clé**, ouvrant directement l'onglet correspondant, important le chemin à l'étape 1 et analysant automatiquement le dossier ; `.sss`, `.ssskey` et `.ssskey.*` prennent aussi en charge le double-clic et les actions directes), **synchronise silencieusement les 10 langues du menu contextuel via `HKCU\Software\Classes\...` sans invite UAC** lors d'un changement de langue dans l'application installée (avec rafraîchissement immédiat de l'Explorateur) et inclut un désinstallateur standard nettoyant HKLM et HKCU
   - **Portable (`SSStorage-x64.exe` / `SSStorage-x86.exe`)** : exécutables autonomes à fichier unique avec architecture indiquée dans le nom et sans menu contextuel
 - **GUI plate minimaliste, 10 langues et CLI complète** : interface monochrome Win32 (format portrait 2:3, glisser-déposer, changement en direct entre Langue du système, 简体中文, 繁體中文, English, Français, Deutsch, 日本語, 한국어, Português, Русский et Español) accompagnée des sous-commandes CLI `split` / `restore` / `verify` / `keygen` / `key-restore`
 
@@ -139,7 +139,7 @@ Exécutez dans PowerShell :
 ```
 
 Les artefacts sont créés dans `build/x64/` et `build/x86/` :
-- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe` : installateurs auto-extractibles (installés dans `C:\Program Files\SecureShardStorage` ; prennent en charge `/S` silencieux et `/D=<chemin>`)
+- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe` : installateurs auto-extractibles (installés dans `C:\Program Files\bg2foa-tools\SecureShardStorage` ; prennent en charge `/S` silencieux et `/D=<chemin>`)
 - `SSStorage-x64.exe` / `SSStorage-x86.exe` : versions portables autonomes sans menu contextuel
 
 ---
@@ -188,7 +188,7 @@ SSStorage.exe shell uninstall --user
   - Séparation physique données / clés : utilisez une clé fragmentée (p. ex. données `4 / 7` + clé `2 / 3`) stockée en des lieux distincts.
   - Fichiers volumineux (> 4 Go) : préférez `10 / 16` ou `20 / 64` afin de garder chaque fragment sous la limite FAT32 de 4 Gio et de réduire la mémoire vive lors de la restauration.
 - **Prérequis de restauration** : le dossier de sortie choisi doit déjà exister (SSStorage ne crée pas de dossier manquant automatiquement). Les fragments corrompus sont ignorés automatiquement tant qu'il reste au moins $K$ fragments valides.
-- **Compatibilité des versions** : la version `0.4.1` conserve le format binaire `kFormatVersion = 1` et reste entièrement compatible avec les fichiers `.sss` et `.ssskey` créés avec `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1`, `0.3.2` et `0.4.0`.
+- **Compatibilité des versions** : la version `0.5.0` conserve le format binaire `kFormatVersion = 1` et reste entièrement compatible avec les fichiers `.sss` et `.ssskey` créés avec `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1`, `0.3.2`, `0.4.0` et `0.4.1`.
 
 ---
 

@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.4.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - 右键任意 `*.sss` 分片或扫描目录时，按文件头内 128-bit Archive UUID 自动归组，支持多组共存、跨目录聚合、自动跳过损坏分片与完整性校验
   - 严格拦截 Zip-Slip 路径穿越与 TAR 载荷 SHA-256 校验
 - **双发行形态（x64 / x86 原生静态编译）**：
-  - **安装版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：默认安装至 `C:\Program Files\SecureShardStorage`（32 位为 `Program Files (x86)`），安装完成后自动退出，内置 Windows 级联右键菜单「SecureShardStorage」（任意文件、文件夹及文件夹空白背景二级菜单均提供「开始创建分片」「开始重建文件」「开始重建密钥」三项快捷入口，点击重建入口可直接打开对应页签、导入所选路径并自动检索同目录分片；`.sss` / `.ssskey` / `.ssskey.*` 另支持双击打开与对应校验/重建菜单项），支持界面切换语言时通过当前用户注册表（`HKCU\Software\Classes\...`）**无 UAC 提权静默同步**右键菜单 10 语言文案并即时刷新资源管理器，以及标准系统卸载程序（卸载时同步清理 HKLM 与 HKCU 注册表项）
+  - **安装版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：默认安装至 `C:\Program Files\bg2foa-tools\SecureShardStorage`（32 位为 `Program Files (x86)\bg2foa-tools\SecureShardStorage`；通过浏览文件夹选择自定义目录时自动定位至 `自定义目录\bg2foa-tools\SecureShardStorage`，手动在输入框修改路径时按输入路径原样安装），安装完成后自动退出，内置 Windows 级联右键菜单「SecureShardStorage」（任意文件、文件夹及文件夹空白背景二级菜单均提供「开始创建分片」「开始重建文件」「开始重建密钥」三项快捷入口，点击重建入口可直接打开对应页签、导入所选路径并自动检索同目录分片；`.sss` / `.ssskey` / `.ssskey.*` 另支持双击打开与对应校验/重建菜单项），支持界面切换语言时通过当前用户注册表（`HKCU\Software\Classes\...`）**无 UAC 提权静默同步**右键菜单 10 语言文案并即时刷新资源管理器，以及标准系统卸载程序（卸载时同步清理 HKLM 与 HKCU 注册表项）
   - **免安装独立版（`SSStorage-x64.exe` / `SSStorage-x86.exe`）**：单文件便携运行，不含右键菜单注册逻辑
 - **极简扁平化 GUI、多语言与完整 CLI**：黑白为主、少量蓝/红点缀的扁平化界面（宽 2: 长 3 竖屏比例，支持直接拖拽文件/文件夹到窗口，支持跟随系统及简体中文、繁體中文、English、Français、Deutsch、日本語、한국어、Português、Русский、Español 共 10 种语言实时切换），并内置 `split` / `restore` / `verify` / `keygen` / `key-restore` 命令行接口
 
@@ -143,7 +143,7 @@ SecureShardStorage/
 ```
 
 编译完成后在 `build/x64/` 与 `build/x86/` 下生成：
-- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`：自解压安装包（默认安装至 `C:\Program Files\SecureShardStorage`，支持静默参数 `/S` 及自定义目录 `/D=<路径>`）
+- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`：自解压安装包（默认安装至 `C:\Program Files\bg2foa-tools\SecureShardStorage`，支持静默参数 `/S` 及自定义目录 `/D=<路径>`）
 - `SSStorage-x64.exe` / `SSStorage-x86.exe`：免安装便携版（文件名含架构标识，不含右键菜单注册能力）
 
 ---
@@ -194,7 +194,7 @@ SSStorage.exe shell uninstall --user
   - 密钥与数据物理分离：推荐启用「分片密钥文件」（如数据 `4 / 7` + 密钥 `2 / 3`），将数据分片与密钥分片分散存放在不同地点。
   - 超大文件分片（接近或超过 4 GB）：优先选择 `10 / 16` 或 `20 / 64` 等高 $K$ 方案以压缩单片体积，避免单分片超过 FAT32 文件系统的 4 GiB 单文件上限并降低重建内存峰值。
 - **恢复前提**：重建文件与重建密钥时，所选输出目录必须已存在（程序不会自动创建不存在的输出目录），重建过程会自动跳过损坏分片并校验内层数据完整性。
-- **版本兼容**：`0.4.1` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` / `0.3.2` / `0.4.0` 生成的 `.sss` / `.ssskey` 文件完全兼容。
+- **版本兼容**：`0.5.0` 沿用 `kFormatVersion = 1` 分片文件格式，与 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` / `0.3.2` / `0.4.0` / `0.4.1` 生成的 `.sss` / `.ssskey` 文件完全兼容。
 
 ---
 

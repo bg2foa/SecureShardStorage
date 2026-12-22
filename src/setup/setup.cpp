@@ -127,8 +127,56 @@ std::wstring get_known_folder(REFKNOWNFOLDERID id) {
     return out;
 }
 
+constexpr const wchar_t* kToolSuiteDirName = L"bg2foa-tools";
+constexpr const wchar_t* kAppDirName       = L"SecureShardStorage";
+
+std::wstring strip_trailing_seps(std::wstring p) {
+    while (p.size() > 3 && (p.back() == L'\\' || p.back() == L'/')) {
+        p.pop_back();
+    }
+    return p;
+}
+
+bool path_component_eq(const std::wstring& a, const wchar_t* b) {
+    return _wcsicmp(a.c_str(), b) == 0;
+}
+
+bool ends_with_app_in_suite(const std::wstring& norm) {
+    size_t pos2 = norm.find_last_of(L"\\/");
+    if (pos2 == std::wstring::npos) return false;
+    std::wstring c2 = norm.substr(pos2 + 1);
+    if (!path_component_eq(c2, kAppDirName)) return false;
+
+    std::wstring prefix = norm.substr(0, pos2);
+    if (prefix.empty()) return false;
+    size_t pos1 = prefix.find_last_of(L"\\/");
+    std::wstring c1 = (pos1 == std::wstring::npos) ? prefix : prefix.substr(pos1 + 1);
+    return path_component_eq(c1, kToolSuiteDirName);
+}
+
+bool ends_with_suite_dir(const std::wstring& norm) {
+    size_t pos = norm.find_last_of(L"\\/");
+    std::wstring last = (pos == std::wstring::npos) ? norm : norm.substr(pos + 1);
+    return path_component_eq(last, kToolSuiteDirName);
+}
+
+std::wstring default_install_dir();
+
+std::wstring build_browse_install_dir(const std::wstring& selected_dir) {
+    if (selected_dir.empty()) return default_install_dir();
+    std::wstring trimmed = strip_trailing_seps(selected_dir);
+    if (ends_with_app_in_suite(trimmed)) {
+        return trimmed;
+    }
+    fs::path p(trimmed);
+    if (ends_with_suite_dir(trimmed)) {
+        return (p / kAppDirName).wstring();
+    }
+    return (p / kToolSuiteDirName / kAppDirName).wstring();
+}
+
 std::wstring default_install_dir() {
-    // If previously installed, reuse previous InstallLocation
+    // If previously installed under the bg2foa-tools hierarchy, reuse previous InstallLocation
     HKEY h = nullptr;
     if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
                       L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SecureShardStorage",
@@ -136,12 +184,18 @@ std::wstring default_install_dir() {
         wchar_t buf[MAX_PATH * 2]{};
         DWORD sz = sizeof(buf);
         DWORD type = 0;
+        std::wstring prev;
         if (RegQueryValueExW(h, L"InstallLocation", nullptr, &type, reinterpret_cast<LPBYTE>(buf), &sz) == ERROR_SUCCESS &&
             type == REG_SZ && buf[0] != L'\0') {
-            RegCloseKey(h);
-            return buf;
+            prev = buf;
         }
         RegCloseKey(h);
+        if (!prev.empty()) {
+            prev = strip_trailing_seps(prev);
+            if (ends_with_app_in_suite(prev)) {
+                return prev;
+            }
+        }
     }
 
     std::wstring pf = get_known_folder(FOLDERID_ProgramFiles);
@@ -152,7 +206,7 @@ std::wstring default_install_dir() {
         pf = L"C:\\Program Files (x86)";
 #endif
     }
-    return (fs::path(pf) / L"SecureShardStorage").wstring();
+    return (fs::path(pf) / kToolSuiteDirName / kAppDirName).wstring();
 }
 
 bool create_shortcut(const std::wstring& lnk_path, const std::wstring& target_exe,
@@ -719,7 +773,7 @@ struct SetupUi {
                     return c;
                 };
 
-                mk(0, L"STATIC", L"安装目录 (默认安装到 C 盘 Program Files)", SS_LEFT,
+                mk(0, L"STATIC", L"安装目录", SS_LEFT,
                    26, 76, 420, 24, -1);
                 self->h_path = mk(WS_EX_CLIENTEDGE, L"EDIT", default_install_dir().c_str(),
                                   ES_AUTOHSCROLL | WS_TABSTOP, 26, 102, 378, 26, 101);
@@ -839,15 +893,19 @@ struct SetupUi {
                                                     IID_PPV_ARGS(&dlg))) && dlg) {
                         DWORD opts = 0;
                         dlg->GetOptions(&opts);
-                        dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
-                        dlg->SetTitle(L"选择 SSStorage 安装目录");
+                        dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+                        dlg->SetTitle(L"选择 SSStorage 自定义安装目录");
                         if (SUCCEEDED(dlg->Show(hwnd))) {
                             IShellItem* item = nullptr;
                             if (SUCCEEDED(dlg->GetResult(&item)) && item) {
                                 PWSTR p = nullptr;
                                 if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &p)) && p) {
-                                    std::wstring dir = (fs::path(p) / L"SecureShardStorage").wstring();
+                                    std::wstring dir = build_browse_install_dir(p);
                                     SetWindowTextW(self->h_path, dir.c_str());
+                                    SendMessageW(self->h_path, EM_SETSEL,
+                                                 static_cast<WPARAM>(dir.size()),
+                                                 static_cast<LPARAM>(dir.size()));
+                                    SendMessageW(self->h_path, EM_SCROLLCARET, 0, 0);
                                     CoTaskMemFree(p);
                                 }
                                 item->Release();
