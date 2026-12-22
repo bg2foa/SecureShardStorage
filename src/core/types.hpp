@@ -9,7 +9,7 @@ namespace sss {
 
 constexpr const char* kProductFullName = "SecureShardStorage";
 constexpr const char* kProductShortName = "SSStorage";
-constexpr const char* kVersionString = "0.4.0";
+constexpr const char* kVersionString = "0.4.1";
 
 constexpr uint8_t kFormatVersion = 1;
 constexpr uint8_t kMinShards = 2;

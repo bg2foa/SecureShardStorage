@@ -18,6 +18,8 @@ constexpr const wchar_t* kPrefsKey = L"Software\\SecureShardStorage";
 constexpr const wchar_t* kPrefLangVal = L"Language";
 constexpr const wchar_t* kPrefShellLangVal = L"ShellLang";
 constexpr const wchar_t* kPrefShellExeVal  = L"ShellExe";
+constexpr const wchar_t* kPrefShellSchemaVal = L"ShellSchema";
+constexpr const wchar_t* kShellSchemaVer = L"2";
 constexpr const wchar_t* kMenuKeyName = L"SecureShardStorage";
 
 Status set_reg_sz(HKEY root, const std::wstring& subkey, const wchar_t* value_name, const std::wstring& value) {
@@ -232,10 +234,12 @@ Status write_context_menu_entries(HKEY root,
     const std::wstring prog_keyshard = pfx + L"KeyShard";
 
     // 1. All Files (*\shell\SecureShardStorage) & Folders (Directory\shell\SecureShardStorage)
-    const std::vector<MenuItemSpec> split_only_items = {
-        {L"01split", ctx.menu_split, L"--split \"%1\"", false},
+    const std::vector<MenuItemSpec> common_items = {
+        {L"01split",        ctx.menu_split,         L"--split \"%1\"",         false},
+        {L"02restorefiles", ctx.menu_restore_files, L"--restore-files \"%1\"", false},
+        {L"03restorekey",   ctx.menu_restore_key,   L"--restore-key \"%1\"",   false},
     };
-    Status st = write_subcommands_menu(root, prog_file, exe_path, split_only_items);
+    Status st = write_subcommands_menu(root, prog_file, exe_path, common_items);
     if (!st) return st;
 
     st = write_cascading_verb(
@@ -248,7 +252,9 @@ Status write_context_menu_entries(HKEY root,
 
     // 2. Folder background (Directory\Background\shell\SecureShardStorage)
     const std::vector<MenuItemSpec> bg_items = {
-        {L"01splitbg", ctx.menu_split, L"--split \"%V\"", false},
+        {L"01splitbg",        ctx.menu_split,         L"--split \"%V\"",         false},
+        {L"02restorefilesbg", ctx.menu_restore_files, L"--restore-files \"%V\"", false},
+        {L"03restorekeybg",   ctx.menu_restore_key,   L"--restore-key \"%V\"",   false},
     };
     st = write_subcommands_menu(root, prog_bg, exe_path, bg_items);
     if (!st) return st;
@@ -365,6 +371,7 @@ void cleanup_hkcu_internal(bool keep_language_pref) {
     delete_reg_tree(HKEY_CURRENT_USER, std::wstring(kClassesKey) + L"\\Applications\\SSStorage.exe");
     delete_reg_value(HKEY_CURRENT_USER, kPrefsKey, kPrefShellLangVal);
     delete_reg_value(HKEY_CURRENT_USER, kPrefsKey, kPrefShellExeVal);
+    delete_reg_value(HKEY_CURRENT_USER, kPrefsKey, kPrefShellSchemaVal);
     if (!keep_language_pref) {
         delete_reg_value(HKEY_CURRENT_USER, kPrefsKey, kPrefLangVal);
     }
@@ -504,6 +511,7 @@ Status install_context_menu_hkcu(const std::wstring& exe_path,
 
     set_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellLangVal, gui::lang_to_code(lang));
     set_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellExeVal, exe_path);
+    set_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellSchemaVal, kShellSchemaVer);
 
     notify_shell_assoc_changed();
     return Status::OK();
@@ -527,10 +535,12 @@ Status sync_user_context_menu_if_installed(const std::wstring& exe_path,
     const std::wstring wanted_lang = gui::lang_to_code(lang);
 
     if (!force && is_context_menu_installed_hkcu()) {
-        std::wstring cur_lang = read_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellLangVal);
-        std::wstring cur_exe  = read_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellExeVal);
+        std::wstring cur_lang   = read_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellLangVal);
+        std::wstring cur_exe    = read_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellExeVal);
+        std::wstring cur_schema = read_reg_sz(HKEY_CURRENT_USER, kPrefsKey, kPrefShellSchemaVal);
         if (_wcsicmp(cur_lang.c_str(), wanted_lang.c_str()) == 0 &&
-            _wcsicmp(cur_exe.c_str(), exe_path.c_str()) == 0) {
+            _wcsicmp(cur_exe.c_str(), exe_path.c_str()) == 0 &&
+            cur_schema == kShellSchemaVer) {
             return Status::OK();
         }
     }

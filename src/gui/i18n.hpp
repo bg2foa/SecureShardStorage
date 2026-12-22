@@ -276,6 +276,8 @@ struct ContextMenuStrings {
 
     const wchar_t* menu_brand;
     const wchar_t* menu_split;
+    const wchar_t* menu_restore_files;
+    const wchar_t* menu_restore_key;
     const wchar_t* shard_type;
     const wchar_t* shard_open;
     const wchar_t* shard_restore;

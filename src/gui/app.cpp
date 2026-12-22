@@ -2281,6 +2281,8 @@ private:
             if (!launch_args_.restore_seed.empty()) {
                 set_edit_text(h_rst_seed_, launch_args_.restore_seed);
                 scan_restore_path(launch_args_.restore_seed);
+                BringWindowToTop(hwnd_);
+                SetForegroundWindow(hwnd_);
             }
             if (launch_args_.restore_focus_outdir && h_rst_outdir_) {
                 SetFocus(h_rst_outdir_);
@@ -2293,6 +2295,8 @@ private:
             if (!launch_args_.key_restore_seed.empty()) {
                 set_edit_text(h_krst_seed_, launch_args_.key_restore_seed);
                 scan_keyrestore_path(launch_args_.key_restore_seed);
+                BringWindowToTop(hwnd_);
+                SetForegroundWindow(hwnd_);
             }
             if (launch_args_.auto_verify_key && !krst_groups_.empty()) {
                 PostMessageW(hwnd_, WM_APP_AUTO_ACTION, 3, 0);
@@ -2394,9 +2398,17 @@ private:
 
         if (rst_groups_[0].encrypt_mode == EncryptMode::ShardedKeyFile) {
             std::vector<DiscoveredKeyGroup> kgrps;
-            if (discover_key_shards_in_path(path, kgrps).ok() && !kgrps.empty() &&
-                kgrps[0].key_set_id == rst_groups_[0].key_set_id) {
-                set_edit_text(h_rst_keyshards_, path);
+            fs::path p(path);
+            std::error_code ec;
+            fs::path dir = fs::is_directory(p, ec) ? p : p.parent_path();
+            if (dir.empty()) dir = fs::current_path(ec);
+            if (discover_key_shards_in_path(path, kgrps).ok() && !kgrps.empty()) {
+                for (const auto& kg : kgrps) {
+                    if (kg.key_set_id == rst_groups_[0].key_set_id) {
+                        set_edit_text(h_rst_keyshards_, dir.wstring());
+                        break;
+                    }
+                }
             }
         }
 
@@ -2485,6 +2497,10 @@ private:
         if (dir.empty()) dir = fs::current_path();
         std::wstring lbl = utf8_to_wide(krst_groups_[0].label_utf8);
         if (lbl.empty()) lbl = L"restored_key";
+        if (lbl.size() >= 7 && _wcsicmp(lbl.c_str() + lbl.size() - 7, L".ssskey") == 0) {
+            lbl.resize(lbl.size() - 7);
+            if (lbl.empty()) lbl = L"restored_key";
+        }
         set_edit_text(h_krst_out_, (dir / (lbl + L".ssskey")).wstring());
 
         krst_info_mode_ = L"data";

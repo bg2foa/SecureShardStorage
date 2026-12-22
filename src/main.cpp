@@ -31,6 +31,25 @@ void attach_parent_console_if_needed() {
     }
 }
 
+std::wstring normalize_shell_path_arg(const std::wstring& raw) {
+    std::wstring s = raw;
+    while (s.size() >= 2 && s.front() == L'"' && s.back() == L'"') {
+        s = s.substr(1, s.size() - 2);
+    }
+    // Folder background "%V" or drive roots like D:\ inside quotes "...\" can leave a trailing literal quote
+    while (!s.empty() && s.back() == L'"') {
+        s.pop_back();
+    }
+    if (s.empty()) return s;
+    std::filesystem::path p(s);
+    std::wstring norm = p.lexically_normal().wstring();
+    if (!norm.empty()) s = std::move(norm);
+    while (s.size() > 3 && (s.back() == L'\\' || s.back() == L'/')) {
+        s.pop_back();
+    }
+    return s;
+}
+
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
@@ -91,7 +110,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     if (cmd == L"--split" && argc >= 3) {
         sss::gui::LaunchArgs args;
         args.tab = sss::gui::InitialTab::Split;
-        for (int i = 2; i < argc; ++i) args.split_inputs.push_back(argv[i]);
+        for (int i = 2; i < argc; ++i) {
+            std::wstring p = normalize_shell_path_arg(argv[i]);
+            if (!p.empty()) args.split_inputs.push_back(std::move(p));
+        }
         exit_code = sss::gui::run_gui_window(hInstance, args);
         LocalFree(argv);
         return exit_code;
@@ -101,23 +123,31 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         sss::gui::LaunchArgs args;
         args.tab = sss::gui::InitialTab::Split;
         args.quick_split = true;
-        for (int i = 2; i < argc; ++i) args.split_inputs.push_back(argv[i]);
+        for (int i = 2; i < argc; ++i) {
+            std::wstring p = normalize_shell_path_arg(argv[i]);
+            if (!p.empty()) args.split_inputs.push_back(std::move(p));
+        }
         exit_code = sss::gui::run_gui_window(hInstance, args);
         LocalFree(argv);
         return exit_code;
     }
 
-    if ((cmd == L"--restore" || cmd == L"--restore-gui" || cmd == L"--verify") && argc >= 3) {
+    if ((cmd == L"--restore-files" || cmd == L"--restore" || cmd == L"--restore-gui" || cmd == L"--verify") && argc >= 3) {
         sss::gui::LaunchArgs args;
         args.tab = sss::gui::InitialTab::Restore;
         args.auto_verify = (cmd == L"--verify");
         args.restore_focus_outdir = (cmd == L"--restore-gui");
-        std::filesystem::path p(argv[2]);
+        std::wstring raw = normalize_shell_path_arg(argv[2]);
+        std::filesystem::path p(raw);
         std::error_code ec;
-        args.restore_seed = p.wstring();
-        args.restore_output_dir = std::filesystem::is_directory(p, ec)
-            ? p.wstring()
-            : (p.parent_path().empty() ? std::filesystem::current_path(ec).wstring() : p.parent_path().wstring());
+        args.restore_seed = raw;
+        if (std::filesystem::is_directory(p, ec)) {
+            args.restore_output_dir = raw;
+        } else if (!p.parent_path().empty()) {
+            args.restore_output_dir = p.parent_path().lexically_normal().wstring();
+        } else {
+            args.restore_output_dir = std::filesystem::current_path(ec).wstring();
+        }
         exit_code = sss::gui::run_gui_window(hInstance, args);
         LocalFree(argv);
         return exit_code;
@@ -126,22 +156,23 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     if (cmd == L"--restore-with-key" && argc >= 3) {
         sss::gui::LaunchArgs args;
         args.tab = sss::gui::InitialTab::Restore;
-        std::filesystem::path kp(argv[2]);
+        std::wstring raw = normalize_shell_path_arg(argv[2]);
+        std::filesystem::path kp(raw);
         std::error_code ec;
         std::filesystem::path dir = kp.parent_path().empty() ? std::filesystem::current_path(ec) : kp.parent_path();
-        args.restore_seed = dir.wstring();
-        args.restore_key_file = kp.wstring();
-        args.restore_output_dir = dir.wstring();
+        args.restore_seed = dir.lexically_normal().wstring();
+        args.restore_key_file = raw;
+        args.restore_output_dir = dir.lexically_normal().wstring();
         exit_code = sss::gui::run_gui_window(hInstance, args);
         LocalFree(argv);
         return exit_code;
     }
 
-    if ((cmd == L"--key-restore" || cmd == L"--verify-key") && argc >= 3) {
+    if ((cmd == L"--restore-key" || cmd == L"--key-restore" || cmd == L"--verify-key") && argc >= 3) {
         sss::gui::LaunchArgs args;
         args.tab = sss::gui::InitialTab::KeyRestore;
         args.auto_verify_key = (cmd == L"--verify-key");
-        args.key_restore_seed = argv[2];
+        args.key_restore_seed = normalize_shell_path_arg(argv[2]);
         exit_code = sss::gui::run_gui_window(hInstance, args);
         LocalFree(argv);
         return exit_code;

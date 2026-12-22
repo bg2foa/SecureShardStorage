@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.4.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.4.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - Gruppiert benachbarte `*.sss`-Shards automatisch anhand der 128-Bit-Archiv-UUID, unterstützt mehrere Gruppen und ordnerübergreifende Auswahl, überspringt beschädigte Shards automatisch und prüft SHA-256-Integrität
   - Strikter Zip-Slip-Schutz bei der TAR-Extraktion plus authentifizierte interne SHA-256-Prüfung
 - **Zwei Ausgabevarianten (native statische x64- & x86-Builds)**:
-  - **Installer (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: installiert standardmäßig nach `C:\Program Files\SecureShardStorage` (`Program Files (x86)` unter 32-Bit), beendet sich nach Abschluss automatisch, registriert das Windows-Kaskaden-Kontextmenü **`SecureShardStorage`** (öffnet das Hauptfenster und übernimmt die Auswahl; `.sss`, `.ssskey` und `.ssskey.*` unterstützen zusätzlich Doppelklick und direkte Prüf-/Wiederherstellungsaktionen), **synchronisiert beim Sprachwechsel im installierten Programm alle 10 Kontextmenü-Sprachen still über `HKCU\Software\Classes\...` ohne UAC-Abfrage** (mit sofortiger Aktualisierung des Explorers) und enthält einen Standard-Deinstaller (bereinigt HKLM und HKCU)
+  - **Installer (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: installiert standardmäßig nach `C:\Program Files\SecureShardStorage` (`Program Files (x86)` unter 32-Bit), beendet sich nach Abschluss automatisch, registriert das Windows-Kaskaden-Kontextmenü **`SecureShardStorage`** (für Dateien, Ordner und Ordnerhintergrund mit **Shards erstellen**, **Dateien wiederherstellen starten** und **Schlüssel wiederherstellen starten**, die direkt den jeweiligen Tab öffnen, den gewählten Pfad in Schritt 1 übernehmen und den Ordner automatisch durchsuchen; `.sss`, `.ssskey` und `.ssskey.*` unterstützen zusätzlich Doppelklick und direkte Prüf-/Wiederherstellungsaktionen), **synchronisiert beim Sprachwechsel im installierten Programm alle 10 Kontextmenü-Sprachen still über `HKCU\Software\Classes\...` ohne UAC-Abfrage** (mit sofortiger Aktualisierung des Explorers) und enthält einen Standard-Deinstaller (bereinigt HKLM und HKCU)
   - **Portable Version (`SSStorage-x64.exe` / `SSStorage-x86.exe`)**: eigenständige Einzeldatei mit Architekturkennung im Dateinamen ohne Kontextmenü-Registrierung
 - **Minimalistische flache GUI, 10 Sprachen & vollständige CLI**: monochrome Win32-Oberfläche (Hochformat 2:3, Drag & Drop, sofortiger Wechsel zwischen Systemsprache, 简体中文, 繁體中文, English, Français, Deutsch, 日本語, 한국어, Português, Русский und Español) sowie CLI-Unterbefehle `split` / `restore` / `verify` / `keygen` / `key-restore`
 
@@ -188,7 +188,7 @@ SSStorage.exe shell uninstall --user
   - Physische Trennung von Daten und Schlüsseln: Schlüssel-Shards aktivieren (z. B. Daten `4 / 7` + Schlüssel `2 / 3`) und an getrennten Orten lagern.
   - Sehr große Dateien (> 4 GB): `10 / 16` oder `20 / 64` wählen, damit einzelne Shards unter dem FAT32-Limit von 4 GiB bleiben und der RAM-Bedarf sinkt.
 - **Voraussetzung für Wiederherstellungen**: Der gewählte Ausgabeordner muss bereits vorhanden sein (SSStorage legt fehlende Ordner nicht automatisch an). Beschädigte Shards werden automatisch übersprungen, solange mindestens $K$ intakte Shards verbleiben.
-- **Abwärtskompatibilität**: `0.4.0` behält die binäre Formatversion `kFormatVersion = 1` bei und ist vollständig kompatibel mit `.sss`- und `.ssskey`-Dateien aus `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1` und `0.3.2`.
+- **Abwärtskompatibilität**: `0.4.1` behält die binäre Formatversion `kFormatVersion = 1` bei und ist vollständig kompatibel mit `.sss`- und `.ssskey`-Dateien aus `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1`, `0.3.2` und `0.4.0`.
 
 ---
 
