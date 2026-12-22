@@ -1,8 +1,8 @@
 # SecureShardStorage (SSStorage)
 
-[简体中文](README.md) | [English](README.en.md)
+[简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Русский](README.ru.md)
 
-[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.3.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -27,7 +27,7 @@
 - **Dual Distribution (Native x64 & x86 Static Builds)**:
   - **Installer (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: Installs to `C:\Program Files\SecureShardStorage` (`Program Files (x86)` on 32-bit), exits automatically when installation completes, registers the global HKLM cascading right-click menu **`SecureShardStorage -> 开始创建分片`** (files, folders & folder background open the main window and populate the input list; `.sss`, `.ssskey`, and `.ssskey.*` additionally support double-click open and verify/restore actions), and includes a standard Windows uninstaller
   - **Portable (`SSStorage-x64.exe` / `SSStorage-x86.exe`)**: Single-file standalone binaries with architecture-tagged filenames and context-menu registration disabled
-- **Minimalist Flat GUI & Full CLI**: Clean monochrome Win32 interface (2:3 portrait layout, drag-and-drop support) alongside `split`, `restore`, `verify`, `keygen`, and `key-restore` CLI subcommands
+- **Minimalist Flat GUI, Multi-Language & Full CLI**: Clean monochrome Win32 interface (2:3 portrait layout, drag-and-drop support, live switching between Follow System, Simplified Chinese, Traditional Chinese, English, and Russian) alongside `split`, `restore`, `verify`, `keygen`, and `key-restore` CLI subcommands
 
 ---
 
@@ -88,12 +88,14 @@ SecureShardStorage/
 ├── build.ps1                 # One-command test + x64/x86 build & installer script
 ├── LICENSE                   # License (GPL-3.0)
 ├── README.md                 # Simplified Chinese documentation (default)
+├── README.zh-TW.md           # Traditional Chinese documentation
 ├── README.en.md              # English documentation
+├── README.ru.md              # Russian documentation
 ├── .gitignore                # Git ignore rules
 ├── src/
 │   ├── main.cpp              # Entry point (GUI / CLI / elevated installer hook)
 │   ├── core/                 # Core engine (compress, crypto, gf256, shard, format, pipeline)
-│   ├── gui/                  # Flat monochrome Win32 UI (app, dialogs, theme)
+│   ├── gui/                  # Flat monochrome Win32 UI (app, dialogs, i18n, theme)
 │   ├── cli/                  # CLI subcommands (split, restore, verify, keygen, key-restore)
 │   ├── shell/                # Global HKLM Explorer context menu (installer edition only)
 │   ├── setup/                # Self-extracting installer & uninstaller (setup, uninstall)
@@ -172,7 +174,7 @@ SSStorage.exe key-restore "D:\keys" -o "D:\keys\backup.ssskey"
   - Physical separation of data and keys: Use Sharded Key Files (e.g., `4 / 7` data shards + `2 / 3` key shards) stored across separate locations.
   - Very large files (> 4 GB): Prefer higher-$K$ presets such as `10 / 16` or `20 / 64` to keep each individual shard under FAT32's 4 GiB single-file limit and reduce peak restore RAM.
 - **Restore Prerequisite**: The selected output folder must already exist before restoring files or keys (SSStorage will not auto-create missing output directories). Corrupted shards are skipped automatically as long as at least $K$ intact shards remain.
-- **Backward Compatibility**: `0.3.0` keeps binary format version `kFormatVersion = 1` and is fully compatible with `*.sss` and `*.ssskey` files created in `v0.1.0`, `v0.2.0`, `v0.2.1`, and `v0.2.2`.
+- **Backward Compatibility**: `0.3.1` keeps binary format version `kFormatVersion = 1` and is fully compatible with `*.sss` and `*.ssskey` files created in `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, and `0.3.0`.
 
 ---
 

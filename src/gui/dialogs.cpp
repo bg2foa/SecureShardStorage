@@ -255,7 +255,7 @@ struct AboutDlgState {
     std::wstring title;
     std::wstring version;
     std::wstring arch;
-    ActiveLang lang = ActiveLang::Zh;
+    ActiveLang lang = ActiveLang::ZhCN;
     HFONT font_ui = nullptr;
     HFONT font_title = nullptr;
     HBRUSH br_bg = nullptr;
@@ -263,6 +263,7 @@ struct AboutDlgState {
     bool btn_hover = false;
     bool tracking_mouse = false;
     bool done = false;
+    int client_w = 354;
 
     int S(int px) const { return ScaleDpi(px, dpi); }
 };
@@ -307,9 +308,21 @@ LRESULT CALLBACK AboutWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             st->br_footer = CreateSolidBrush(Palette::Surface);
 
             const auto& L10n = get_strings(st->lang);
+            int ok_w = 66;
+            if (st->font_ui) {
+                if (HDC hdc = GetDC(hwnd)) {
+                    HGDIOBJ old = SelectObject(hdc, st->font_ui);
+                    SIZE sz{};
+                    GetTextExtentPoint32W(hdc, L10n.about_ok, static_cast<int>(wcslen(L10n.about_ok)), &sz);
+                    if (old) SelectObject(hdc, old);
+                    ReleaseDC(hwnd, hdc);
+                    int ok_logical = MulDiv(sz.cx, 96, static_cast<int>(st->dpi ? st->dpi : 96));
+                    ok_w = std::max(66, ok_logical + 28);
+                }
+            }
             HWND btn = CreateWindowExW(0, L"BUTTON", L10n.about_ok,
                                        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW | BS_DEFPUSHBUTTON,
-                                       st->S(268), st->S(184), st->S(66), st->S(28),
+                                       st->S(st->client_w - 20 - ok_w), st->S(184), st->S(ok_w), st->S(28),
                                        hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDOK)),
                                        st->hinst, nullptr);
             if (btn) {
@@ -482,7 +495,24 @@ void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const 
     st.arch = arch;
     st.lang = lang;
 
-    RECT win_rc{0, 0, st.S(354), st.S(226)};
+    const auto& L10n = get_strings(lang);
+    if (HDC hdc = GetDC(owner)) {
+        HFONT tf = CreateFontW(-st.S(21), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+                               DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                               CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+        if (tf) {
+            HGDIOBJ old = SelectObject(hdc, tf);
+            SIZE sz{};
+            GetTextExtentPoint32W(hdc, L10n.about_title, static_cast<int>(wcslen(L10n.about_title)), &sz);
+            if (old) SelectObject(hdc, old);
+            DeleteObject(tf);
+            int title_logical = MulDiv(sz.cx, 96, static_cast<int>(st.dpi ? st.dpi : 96));
+            st.client_w = std::max(354, 82 + title_logical + 24);
+        }
+        ReleaseDC(owner, hdc);
+    }
+
+    RECT win_rc{0, 0, st.S(st.client_w), st.S(226)};
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
     AdjustWindowRectEx(&win_rc, style, FALSE, WS_EX_DLGMODALFRAME);
     int w = win_rc.right - win_rc.left;
@@ -499,7 +529,6 @@ void show_about_dialog(HWND owner, UINT dpi, const std::wstring& version, const 
         win_rc.top = wa.top + ((wa.bottom - wa.top) - h) / 2;
     }
 
-    const auto& L10n = get_strings(lang);
     HWND dlg = CreateWindowExW(WS_EX_DLGMODALFRAME, cls, L10n.about_title, style,
                                win_rc.left, win_rc.top, w, h, owner, nullptr, hinst, &st);
     if (!dlg) return;

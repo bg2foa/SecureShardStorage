@@ -210,8 +210,18 @@ bool has_trailing_punct(const std::wstring& s) {
 
 std::wstring ensure_error_punct(std::wstring msg, ActiveLang lang) {
     if (msg.empty()) return get_strings(lang).err_generic;
-    if (!has_trailing_punct(msg)) msg.push_back(lang == ActiveLang::Zh ? L'。' : L'.');
+    const bool is_zh = (lang == ActiveLang::ZhCN || lang == ActiveLang::ZhTW);
+    if (!has_trailing_punct(msg)) msg.push_back(is_zh ? L'。' : L'.');
     return msg;
+}
+
+const wchar_t* ru_plural(size_t n, const wchar_t* one, const wchar_t* few, const wchar_t* many) {
+    const size_t mod100 = n % 100;
+    const size_t mod10 = n % 10;
+    if (mod100 >= 11 && mod100 <= 14) return many;
+    if (mod10 == 1) return one;
+    if (mod10 >= 2 && mod10 <= 4) return few;
+    return many;
 }
 
 std::wstring format_core_error(const Status& st, ActiveLang lang, const std::wstring& fallback = L"") {
@@ -275,18 +285,49 @@ std::wstring format_core_error(const Status& st, ActiveLang lang, const std::wst
 }
 
 std::wstring localize_progress_stage(const std::wstring& stage, ActiveLang lang) {
-    if (lang == ActiveLang::En) return stage;
-    if (stage == L"Compressing") return L"正在压缩数据...";
-    if (stage == L"Decompressing") return L"正在解压数据...";
-    if (stage == L"Encrypting") return L"正在加密数据...";
-    if (stage == L"Decrypting") return L"正在解密数据...";
-    if (stage == L"AONT Transform") return L"正在执行 AONT 变换...";
-    if (stage == L"AONT Invert") return L"正在反演 AONT 变换...";
-    if (stage == L"RS Encoding") return L"正在生成 Reed-Solomon 分片...";
-    if (stage == L"RS Decoding") return L"正在进行 Reed-Solomon 纠错重建...";
-    if (stage == L"Restoring Key") return L"正在重建分片密钥...";
-    if (stage == L"Packing TAR") return L"正在打包 TAR 归档...";
-    if (stage == L"Extracting TAR") return L"正在安全还原文件...";
+    if (lang == ActiveLang::EnUS) return stage;
+    if (lang == ActiveLang::ZhCN) {
+        if (stage == L"Compressing") return L"正在压缩数据...";
+        if (stage == L"Decompressing") return L"正在解压数据...";
+        if (stage == L"Encrypting") return L"正在加密数据...";
+        if (stage == L"Decrypting") return L"正在解密数据...";
+        if (stage == L"AONT Transform") return L"正在执行 AONT 变换...";
+        if (stage == L"AONT Invert") return L"正在反演 AONT 变换...";
+        if (stage == L"RS Encoding") return L"正在生成 Reed-Solomon 分片...";
+        if (stage == L"RS Decoding") return L"正在进行 Reed-Solomon 纠错重建...";
+        if (stage == L"Restoring Key") return L"正在重建分片密钥...";
+        if (stage == L"Packing TAR") return L"正在打包 TAR 归档...";
+        if (stage == L"Extracting TAR") return L"正在安全还原文件...";
+        return stage;
+    }
+    if (lang == ActiveLang::ZhTW) {
+        if (stage == L"Compressing") return L"正在壓縮資料...";
+        if (stage == L"Decompressing") return L"正在解壓資料...";
+        if (stage == L"Encrypting") return L"正在加密資料...";
+        if (stage == L"Decrypting") return L"正在解密資料...";
+        if (stage == L"AONT Transform") return L"正在執行 AONT 轉換...";
+        if (stage == L"AONT Invert") return L"正在反演 AONT 轉換...";
+        if (stage == L"RS Encoding") return L"正在產生 Reed-Solomon 分片...";
+        if (stage == L"RS Decoding") return L"正在進行 Reed-Solomon 糾錯重建...";
+        if (stage == L"Restoring Key") return L"正在重建分片金鑰...";
+        if (stage == L"Packing TAR") return L"正在打包 TAR 歸檔...";
+        if (stage == L"Extracting TAR") return L"正在安全還原檔案...";
+        return stage;
+    }
+    if (lang == ActiveLang::RuRU) {
+        if (stage == L"Compressing") return L"Сжатие данных...";
+        if (stage == L"Decompressing") return L"Распаковка данных...";
+        if (stage == L"Encrypting") return L"Шифрование данных...";
+        if (stage == L"Decrypting") return L"Расшифровка данных...";
+        if (stage == L"AONT Transform") return L"Преобразование AONT...";
+        if (stage == L"AONT Invert") return L"Обратное преобразование AONT...";
+        if (stage == L"RS Encoding") return L"Создание осколков Reed-Solomon...";
+        if (stage == L"RS Decoding") return L"Восстановление Reed-Solomon...";
+        if (stage == L"Restoring Key") return L"Восстановление ключа...";
+        if (stage == L"Packing TAR") return L"Упаковка TAR-архива...";
+        if (stage == L"Extracting TAR") return L"Безопасное извлечение TAR...";
+        return stage;
+    }
     return stage;
 }
 
@@ -390,7 +431,7 @@ private:
     UINT dpi_ = 96;
     LaunchArgs launch_args_;
     LangMode lang_mode_ = LangMode::System;
-    ActiveLang active_lang_ = ActiveLang::Zh;
+    ActiveLang active_lang_ = ActiveLang::ZhCN;
 
     HFONT font_ui_ = nullptr;
     HFONT font_bold_ = nullptr;
@@ -1083,7 +1124,7 @@ private:
         SetWindowTextW(btn_ad, S10n.btn_add_folder);
         SetWindowTextW(btn_rm, S10n.btn_remove);
         SetWindowTextW(btn_cl, S10n.btn_clear);
-        if (active_lang_ == ActiveLang::Zh) {
+        if (active_lang_ == ActiveLang::ZhCN) {
             set_ctrl_rect_logical(btn_af, 268, 130, 84, 24);
             set_ctrl_rect_logical(btn_ad, 356, 130, 88, 24);
             set_ctrl_rect_logical(btn_rm, 448, 130, 42, 24);
@@ -1190,14 +1231,21 @@ private:
 
         constexpr UINT kCmdSystem = 1;
         constexpr UINT kCmdZhCN   = 2;
-        constexpr UINT kCmdEnUS   = 3;
+        constexpr UINT kCmdZhTW   = 3;
+        constexpr UINT kCmdEnUS   = 4;
+        constexpr UINT kCmdRuRU   = 5;
 
         AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::System ? MF_CHECKED : 0),
                     kCmdSystem, S10n.lang_system);
+        AppendMenuW(hMenu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::ZhCN ? MF_CHECKED : 0),
-                    kCmdZhCN, S10n.lang_zh);
+                    kCmdZhCN, S10n.lang_zh_cn);
+        AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::ZhTW ? MF_CHECKED : 0),
+                    kCmdZhTW, S10n.lang_zh_tw);
         AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::EnUS ? MF_CHECKED : 0),
                     kCmdEnUS, S10n.lang_en);
+        AppendMenuW(hMenu, MF_STRING | (lang_mode_ == LangMode::RuRU ? MF_CHECKED : 0),
+                    kCmdRuRU, S10n.lang_ru);
 
         RECT br{};
         GetWindowRect(h_btn_lang_, &br);
@@ -1213,15 +1261,41 @@ private:
             lang_mode_ = LangMode::ZhCN;
             save_lang_mode(lang_mode_);
             apply_language();
+        } else if (cmd == kCmdZhTW) {
+            lang_mode_ = LangMode::ZhTW;
+            save_lang_mode(lang_mode_);
+            apply_language();
         } else if (cmd == kCmdEnUS) {
             lang_mode_ = LangMode::EnUS;
+            save_lang_mode(lang_mode_);
+            apply_language();
+        } else if (cmd == kCmdRuRU) {
+            lang_mode_ = LangMode::RuRU;
             save_lang_mode(lang_mode_);
             apply_language();
         }
     }
 
     std::wstring compress_mode_label_localized(CompressMode m) const {
-        if (active_lang_ == ActiveLang::Zh) return compress_mode_label(m);
+        if (active_lang_ == ActiveLang::ZhCN) return compress_mode_label(m);
+        if (active_lang_ == ActiveLang::ZhTW) {
+            switch (m) {
+                case CompressMode::Store:      return L"不壓縮";
+                case CompressMode::XpressFast: return L"快速 (XPRESS)";
+                case CompressMode::MszipStd:   return L"標準 (MSZIP)";
+                case CompressMode::LzmsMax:    return L"高壓縮 (LZMS)";
+            }
+            return L"未知";
+        }
+        if (active_lang_ == ActiveLang::RuRU) {
+            switch (m) {
+                case CompressMode::Store:      return L"Без сжатия";
+                case CompressMode::XpressFast: return L"Быстрое (XPRESS)";
+                case CompressMode::MszipStd:   return L"Стандартное (MSZIP)";
+                case CompressMode::LzmsMax:    return L"Максимальное (LZMS)";
+            }
+            return L"Неизвестно";
+        }
         switch (m) {
             case CompressMode::Store:      return L"Store (None)";
             case CompressMode::XpressFast: return L"Fast (XPRESS)";
@@ -2204,8 +2278,15 @@ private:
         }
 
         update_restore_selection_info();
-        set_status(std::wstring(S10n.msg_scan_done_archives_prefix) +
-                   std::to_wstring(rst_groups_.size()) + S10n.msg_scan_done_archives_suffix);
+        if (active_lang_ == ActiveLang::RuRU) {
+            const size_t cnt = rst_groups_.size();
+            set_status(std::wstring(L"Сканирование завершено: ")
+                       + (cnt == 1 ? L"найдена " : L"найдено ") + std::to_wstring(cnt) + L" "
+                       + ru_plural(cnt, L"группа осколков архива.", L"группы осколков архива.", L"групп осколков архива."));
+        } else {
+            set_status(std::wstring(S10n.msg_scan_done_archives_prefix) +
+                       std::to_wstring(rst_groups_.size()) + S10n.msg_scan_done_archives_suffix);
+        }
     }
 
     void update_restore_selection_info() {
@@ -2290,8 +2371,15 @@ private:
             + L"/" + std::to_wstring(krst_groups_[0].nk_total)
             + (krst_groups_[0].can_restore() ? S10n.grp_key_restorable : S10n.grp_key_insufficient);
         SetWindowTextW(h_krst_info_, info.c_str());
-        set_status(std::wstring(S10n.msg_scan_done_keys_prefix) +
-                   std::to_wstring(krst_groups_.size()) + S10n.msg_scan_done_keys_suffix);
+        if (active_lang_ == ActiveLang::RuRU) {
+            const size_t cnt = krst_groups_.size();
+            set_status(std::wstring(L"Сканирование завершено: ")
+                       + (cnt == 1 ? L"найдена " : L"найдено ") + std::to_wstring(cnt) + L" "
+                       + ru_plural(cnt, L"группа осколков ключа.", L"группы осколков ключа.", L"групп осколков ключа."));
+        } else {
+            set_status(std::wstring(S10n.msg_scan_done_keys_prefix) +
+                       std::to_wstring(krst_groups_.size()) + S10n.msg_scan_done_keys_suffix);
+        }
     }
 
     void start_split_worker() {
@@ -2423,14 +2511,31 @@ private:
             auto* wr = new WorkerResult();
             wr->ok = st.ok();
             if (st.ok()) {
-                wr->message = std::wstring(W10n.msg_split_done_prefix) + std::to_wstring(res.shard_files.size())
-                    + W10n.msg_split_done_shards + format_size_human(res.shard_size_each) + W10n.msg_split_done_suffix;
-                if (!res.single_key_file.empty()) {
-                    wr->message += std::wstring(W10n.msg_split_done_keyfile) + res.single_key_file;
-                }
-                if (!res.key_shard_files.empty()) {
-                    wr->message += std::wstring(W10n.msg_split_done_keyshards_prefix)
-                        + std::to_wstring(res.key_shard_files.size()) + W10n.msg_split_done_keyshards_suffix;
+                if (snap_lang == ActiveLang::RuRU) {
+                    const size_t sc = res.shard_files.size();
+                    wr->message = std::wstring(L"Разделение завершено! ")
+                        + (sc == 1 ? L"Создан " : L"Создано ") + std::to_wstring(sc) + L" "
+                        + ru_plural(sc, L"осколок (размер ~", L"осколка (каждый ~", L"осколков (каждый ~")
+                        + format_size_human(res.shard_size_each) + L").";
+                    if (!res.single_key_file.empty()) {
+                        wr->message += std::wstring(L" Файл ключа: ") + res.single_key_file;
+                    }
+                    if (!res.key_shard_files.empty()) {
+                        const size_t kc = res.key_shard_files.size();
+                        wr->message += std::wstring(kc == 1 ? L" Создан " : L" Создано ")
+                            + std::to_wstring(kc) + L" "
+                            + ru_plural(kc, L"осколок ключа.", L"осколка ключа.", L"осколков ключа.");
+                    }
+                } else {
+                    wr->message = std::wstring(W10n.msg_split_done_prefix) + std::to_wstring(res.shard_files.size())
+                        + W10n.msg_split_done_shards + format_size_human(res.shard_size_each) + W10n.msg_split_done_suffix;
+                    if (!res.single_key_file.empty()) {
+                        wr->message += std::wstring(W10n.msg_split_done_keyfile) + res.single_key_file;
+                    }
+                    if (!res.key_shard_files.empty()) {
+                        wr->message += std::wstring(W10n.msg_split_done_keyshards_prefix)
+                            + std::to_wstring(res.key_shard_files.size()) + W10n.msg_split_done_keyshards_suffix;
+                    }
                 }
                 wr->open_folder_path = req.output_dir;
             } else {
@@ -2565,10 +2670,18 @@ private:
             wr->ok = st.ok();
             if (st.ok()) {
                 wr->auto_restored_key_path = res.auto_restored_key_path;
-                wr->message = std::wstring(W10n.msg_restore_done_prefix) + res.restored_name
-                    + W10n.msg_restore_done_mid + res.output_dir
-                    + W10n.msg_restore_done_suffix + std::to_wstring(res.used_shard_indices.size())
-                    + L"/" + std::to_wstring(res.n_total) + W10n.msg_restore_done_unit;
+                if (snap_lang == ActiveLang::RuRU) {
+                    const size_t uc = res.used_shard_indices.size();
+                    wr->message = std::wstring(L"Восстановление выполнено! «") + res.restored_name
+                        + L"» восстановлен в " + res.output_dir + L" ("
+                        + (uc == 1 ? L"использован " : L"использовано ") + std::to_wstring(uc) + L" "
+                        + ru_plural(uc, L"осколок", L"осколка", L"осколков") + L").";
+                } else {
+                    wr->message = std::wstring(W10n.msg_restore_done_prefix) + res.restored_name
+                        + W10n.msg_restore_done_mid + res.output_dir
+                        + W10n.msg_restore_done_suffix + std::to_wstring(res.used_shard_indices.size())
+                        + L"/" + std::to_wstring(res.n_total) + W10n.msg_restore_done_unit;
+                }
                 wr->open_folder_path = res.output_dir;
             } else {
                 wr->message = format_core_error(st, snap_lang);
@@ -2605,13 +2718,24 @@ private:
             wr->ok = st.ok();
             if (st.ok() && !groups.empty()) {
                 const auto& g = groups[0];
-                wr->message = std::wstring(W10n.msg_verify_archive_prefix) + utf8_to_wide(g.archive_name_utf8)
-                    + W10n.msg_verify_archive_mid + std::to_wstring(g.valid_indices.size())
-                    + L"/" + std::to_wstring(g.n_total) + W10n.msg_verify_archive_pass
-                    + (g.corrupted_indices.empty()
-                           ? std::wstring(W10n.msg_verify_no_corrupt)
-                           : (std::wstring(W10n.msg_verify_corrupt_mid)
-                              + std::to_wstring(g.corrupted_indices.size()) + W10n.msg_verify_corrupt_suffix));
+                const size_t vc = g.valid_indices.size();
+                const size_t cc = g.corrupted_indices.size();
+                if (snap_lang == ActiveLang::RuRU) {
+                    wr->message = std::wstring(L"Проверка завершена: архив «") + utf8_to_wide(g.archive_name_utf8)
+                        + L"»: " + std::to_wstring(vc) + L"/" + std::to_wstring(g.n_total)
+                        + (vc == 1 ? L" осколков прошёл проверку SHA-256" : L" осколков прошли проверку SHA-256")
+                        + (cc == 0
+                               ? std::wstring(L", повреждений нет.")
+                               : (std::wstring(L", повреждено осколков: ") + std::to_wstring(cc) + L"!"));
+                } else {
+                    wr->message = std::wstring(W10n.msg_verify_archive_prefix) + utf8_to_wide(g.archive_name_utf8)
+                        + W10n.msg_verify_archive_mid + std::to_wstring(vc)
+                        + L"/" + std::to_wstring(g.n_total) + W10n.msg_verify_archive_pass
+                        + (cc == 0
+                               ? std::wstring(W10n.msg_verify_no_corrupt)
+                               : (std::wstring(W10n.msg_verify_corrupt_mid)
+                                  + std::to_wstring(cc) + W10n.msg_verify_corrupt_suffix));
+                }
             } else {
                 wr->ok = false;
                 if (is_dir) {
@@ -2672,12 +2796,23 @@ private:
             wr->is_verify_only = true;
             if (total_candidates > 0) {
                 wr->ok = (corrupted_count == 0 && valid_count > 0);
-                wr->message = std::wstring(W10n.msg_verify_key_prefix) + std::to_wstring(total_candidates)
-                    + W10n.msg_verify_key_mid + std::to_wstring(valid_count) + W10n.msg_verify_key_pass
-                    + (corrupted_count == 0
-                           ? std::wstring(W10n.msg_verify_key_no_corrupt)
-                           : (std::wstring(W10n.msg_verify_key_corrupt_mid)
-                              + std::to_wstring(corrupted_count) + W10n.msg_verify_key_corrupt_suffix));
+                if (snap_lang == ActiveLang::RuRU) {
+                    wr->message = std::wstring(L"Проверка завершена: в папке ")
+                        + (total_candidates == 1 ? L"найден " : L"найдено ") + std::to_wstring(total_candidates)
+                        + L" " + ru_plural(static_cast<size_t>(total_candidates), L"осколок ключа", L"осколка ключа", L"осколков ключа")
+                        + L", " + (valid_count == 1 ? L"прошёл" : L"прошли") + L" проверку SHA-256: "
+                        + std::to_wstring(valid_count)
+                        + (corrupted_count == 0
+                               ? std::wstring(L", повреждений нет.")
+                               : (std::wstring(L", обнаружено повреждённых: ") + std::to_wstring(corrupted_count) + L"!"));
+                } else {
+                    wr->message = std::wstring(W10n.msg_verify_key_prefix) + std::to_wstring(total_candidates)
+                        + W10n.msg_verify_key_mid + std::to_wstring(valid_count) + W10n.msg_verify_key_pass
+                        + (corrupted_count == 0
+                               ? std::wstring(W10n.msg_verify_key_no_corrupt)
+                               : (std::wstring(W10n.msg_verify_key_corrupt_mid)
+                                  + std::to_wstring(corrupted_count) + W10n.msg_verify_key_corrupt_suffix));
+                }
             } else {
                 wr->ok = false;
                 wr->message = is_dir
@@ -2960,11 +3095,19 @@ private:
 
                 // Header buttons
                 if (id == IDC_BTN_ABOUT && code == BN_CLICKED) {
-#ifdef _WIN64
                     const wchar_t* arch_str = L"x64 (64-bit)";
+#ifdef _WIN64
+                    const bool is64 = true;
 #else
-                    const wchar_t* arch_str = L"x86 (32-bit)";
+                    const bool is64 = false;
 #endif
+                    if (active_lang_ == ActiveLang::ZhTW) {
+                        arch_str = is64 ? L"x64 (64-位元)" : L"x86 (32-位元)";
+                    } else if (active_lang_ == ActiveLang::RuRU) {
+                        arch_str = is64 ? L"x64 (64-бит)" : L"x86 (32-бит)";
+                    } else {
+                        arch_str = is64 ? L"x64 (64-bit)" : L"x86 (32-bit)";
+                    }
                     show_about_dialog(hwnd_, dpi_, utf8_to_wide(kVersionString), arch_str, active_lang_);
                     return 0;
                 }
@@ -3067,7 +3210,7 @@ private:
                     return 0;
                 }
                 if (id == IDC_SPLIT_KEYFILE_BR && code == BN_CLICKED) {
-                    COMDLG_FILTERSPEC flt[] = {{L"SSStorage 密钥文件 (*.ssskey)", L"*.ssskey"}};
+                    COMDLG_FILTERSPEC flt[] = {{S10n.flt_ssskey_file, L"*.ssskey"}};
                     std::wstring f = pick_save_file_dialog(hwnd_, S10n.dlg_pick_single_key_out,
                                                            L"archive.ssskey", L"ssskey", flt, 1);
                     if (!f.empty()) set_edit_text(h_split_keyfile_, f);
@@ -3095,7 +3238,7 @@ private:
                     return 0;
                 }
                 if (id == IDC_RST_ADD_SHARDS && code == BN_CLICKED) {
-                    COMDLG_FILTERSPEC flt[] = {{L"SSStorage 分片 (*.sss*)", L"*.sss;*.sss.*"}, {L"所有文件 (*.*)", L"*.*"}};
+                    COMDLG_FILTERSPEC flt[] = {{S10n.flt_sss_file, L"*.sss;*.sss.*"}, {S10n.flt_all_files, L"*.*"}};
                     std::wstring multi = pick_open_files_dialog(hwnd_, S10n.dlg_pick_sss_shards, flt, 2);
                     std::vector<std::wstring> files;
                     size_t pos = 0;
@@ -3154,8 +3297,8 @@ private:
                 }
                 if (id == IDC_RST_KEYFILE_BR && code == BN_CLICKED) {
                     COMDLG_FILTERSPEC flt[] = {
-                        {L"SSStorage 密钥文件 (*.ssskey;*.ssskey.*)", L"*.ssskey;*.ssskey.*"},
-                        {L"所有文件 (*.*)", L"*.*"}
+                        {S10n.flt_ssskey_any, L"*.ssskey;*.ssskey.*"},
+                        {S10n.flt_all_files, L"*.*"}
                     };
                     std::wstring f = pick_open_file_dialog(hwnd_, S10n.dlg_pick_ssskey_file, flt, 2);
                     if (!f.empty()) set_edit_text(h_rst_keyfile_, f);
@@ -3188,7 +3331,7 @@ private:
                     return 0;
                 }
                 if (id == IDC_KRST_ADD_KEYS && code == BN_CLICKED) {
-                    COMDLG_FILTERSPEC flt[] = {{L"SSStorage 密钥分片 (*.ssskey.*)", L"*.ssskey.*"}, {L"所有文件 (*.*)", L"*.*"}};
+                    COMDLG_FILTERSPEC flt[] = {{S10n.flt_ssskey_shards, L"*.ssskey.*"}, {S10n.flt_all_files, L"*.*"}};
                     std::wstring f = pick_open_file_dialog(hwnd_, S10n.dlg_pick_one_keyshard, flt, 2);
                     if (!f.empty()) {
                         set_edit_text(h_krst_seed_, f);
@@ -3209,7 +3352,7 @@ private:
                     return 0;
                 }
                 if (id == IDC_KRST_OUT_BR && code == BN_CLICKED) {
-                    COMDLG_FILTERSPEC flt[] = {{L"SSStorage 密钥文件 (*.ssskey)", L"*.ssskey"}};
+                    COMDLG_FILTERSPEC flt[] = {{S10n.flt_ssskey_file, L"*.ssskey"}};
                     std::wstring f = pick_save_file_dialog(hwnd_, S10n.dlg_save_restored_key,
                                                            L"restored.ssskey", L"ssskey", flt, 1);
                     if (!f.empty()) set_edit_text(h_krst_out_, f);
@@ -3313,20 +3456,34 @@ private:
                 if (!cr) return 0;
                 std::wstring msg;
                 std::wstring title;
-                if (active_lang_ == ActiveLang::En) {
-                    msg = L"Detected single shard file size of " + format_size_human(cr->single_shard_bytes)
-                        + L", which exceeds 4 GB (current preset " + std::to_wstring(cr->k) + L" / "
-                        + std::to_wstring(cr->n) + L").\r\n\r\n"
-                        + L"Single shards over 4 GB cannot be stored on FAT32 drives and increase restore memory usage.\r\n"
-                        + L"Continue splitting anyway?\r\n(Choose \"No\" to adjust parameters such as increasing K)";
-                    title = L"Single Shard Exceeds 4 GB Warning";
-                } else {
+                if (active_lang_ == ActiveLang::ZhCN) {
                     msg = L"检测到单个分片文件大小为 " + format_size_human(cr->single_shard_bytes)
                         + L"，已超过 4 GB（当前分片方案 " + std::to_wstring(cr->k) + L" / " + std::to_wstring(cr->n)
                         + L"）。\r\n\r\n"
                         + L"单片超过 4 GB 可能无法保存到 FAT32 存储设备，且重建时内存占用较大。\r\n"
                         + L"是否仍继续分片？\r\n（如选择「否」，可调整分片方案后重试，例如调小最小恢复数）";
                     title = L"单分片文件超过 4 GB 提示";
+                } else if (active_lang_ == ActiveLang::ZhTW) {
+                    msg = L"偵測到單個分片檔案大小為 " + format_size_human(cr->single_shard_bytes)
+                        + L"，已超過 4 GB（目前分片方案 " + std::to_wstring(cr->k) + L" / " + std::to_wstring(cr->n)
+                        + L"）。\r\n\r\n"
+                        + L"單片超過 4 GB 可能無法儲存至 FAT32 儲存裝置，且重建時記憶體佔用較大。\r\n"
+                        + L"是否仍要繼續分片？\r\n（如選擇「否」，可調整分片方案後重試，例如調小最小恢復數）";
+                    title = L"單分片檔案超過 4 GB 提示";
+                } else if (active_lang_ == ActiveLang::RuRU) {
+                    msg = L"Размер одного осколка составляет " + format_size_human(cr->single_shard_bytes)
+                        + L", что превышает 4 ГБ (текущая схема " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L").\r\n\r\n"
+                        + L"Осколки более 4 ГБ могут не поместиться на накопитель FAT32 и требуют больше памяти при восстановлении.\r\n"
+                        + L"Продолжить разделение?\r\n(Выберите «Нет», чтобы изменить параметры, например уменьшить K)";
+                    title = L"Размер осколка превышает 4 ГБ";
+                } else {
+                    msg = L"Detected single shard file size of " + format_size_human(cr->single_shard_bytes)
+                        + L", which exceeds 4 GB (current preset " + std::to_wstring(cr->k) + L" / "
+                        + std::to_wstring(cr->n) + L").\r\n\r\n"
+                        + L"Single shards over 4 GB cannot be stored on FAT32 drives and increase restore memory usage.\r\n"
+                        + L"Continue splitting anyway?\r\n(Choose \"No\" to adjust parameters such as increasing K)";
+                    title = L"Single Shard Exceeds 4 GB Warning";
                 }
                 set_status(L10n().msg_large_shard_wait);
                 int rc = MessageBoxW(hwnd_, msg.c_str(), title.c_str(),

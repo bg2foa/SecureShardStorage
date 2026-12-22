@@ -9,15 +9,22 @@ namespace sss::gui {
 
 namespace {
 
+constexpr const wchar_t* kLangMenuZhCN = L"简体中文, [Chinese (Simplified)]";
+constexpr const wchar_t* kLangMenuZhTW = L"繁體中文, [Chinese (Traditional)]";
+constexpr const wchar_t* kLangMenuEnUS = L"English, [English]";
+constexpr const wchar_t* kLangMenuRuRU = L"Русский, [Russian]";
+
 constexpr LangStrings kZhStrings = {
-    ActiveLang::Zh,
+    ActiveLang::ZhCN,
 
     // Header
     L"关于",
     L"语言",
     L"跟随系统",
-    L"中文",
-    L"English",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuRuRU,
 
     // About dialog
     L"关于 SSStorage",
@@ -132,6 +139,13 @@ constexpr LangStrings kZhStrings = {
     L"选择包含 *.ssskey.* 密钥分片的目录",
     L"选择一个 .ssskey.* 密钥分片以自动检索同目录分片",
     L"保存重建后的密钥文件",
+
+    // File dialog filters
+    L"SSStorage 分片 (*.sss*)",
+    L"SSStorage 密钥文件 (*.ssskey)",
+    L"SSStorage 密钥文件 (*.ssskey;*.ssskey.*)",
+    L"SSStorage 密钥分片 (*.ssskey.*)",
+    L"所有文件 (*.*)",
 
     // Status & validation messages
     L"分片数量仅允许输入数字。",
@@ -254,15 +268,271 @@ constexpr LangStrings kZhStrings = {
     L"archive",
 };
 
+constexpr LangStrings kZhTwStrings = {
+    ActiveLang::ZhTW,
+
+    // Header
+    L"關於",
+    L"語言",
+    L"跟隨系統",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuRuRU,
+
+    // About dialog
+    L"關於 SSStorage",
+    L"版本：",
+    L"架構：",
+    L"作者：@bg2foa",
+    L"確定",
+
+    // Tabs
+    L"分片打包",
+    L"重建檔案",
+    L"重建金鑰",
+
+    // Common
+    L"輸出目錄",
+    L"瀏覽...",
+    L"清空",
+    L"就緒。可將檔案或資料夾拖曳至視窗，或點擊新增按鈕。",
+
+    // Split tab
+    L"1. 待分片檔案 / 資料夾 (支援直接拖曳至視窗)",
+    L"新增檔案...",
+    L"新增資料夾...",
+    L"移除",
+    L"2. 分片方案與壓縮設定 (2 ~ 255 片)",
+    L"預設方案",
+    {
+        L"3 / 5 (推薦 · 容忍遺失 2 片)",
+        L"2 / 3 (雙備份 · 容忍遺失 1 片)",
+        L"4 / 7 (均衡容錯)",
+        L"5 / 9 (高容錯)",
+        L"10 / 16 (大檔案推薦)",
+        L"20 / 64 (分散式冷儲存)",
+        L"自訂",
+    },
+    L"最小恢復數 K",
+    L"檔案分片數 N",
+    L"壓縮方式",
+    {
+        L"標準壓縮 (MSZIP / DEFLATE)",
+        L"快速壓縮 (XPRESS-Huffman)",
+        L"高壓縮率 (LZMS)",
+        L"不壓縮 (僅 TAR 打包)",
+    },
+    L"3. 加密與金鑰形式（可選）",
+    L"加密方式",
+    {
+        L"不加密 (僅 AONT 轉換 + Reed-Solomon 分片)",
+        L"傳統密碼加密 (Argon2id + AES-256-GCM)",
+        L"單一金鑰檔案 (*.ssskey)",
+        L"分片金鑰檔案 (*.ssskey.001 ... 2 ~ 64 片)",
+    },
+    L"輸入密碼",
+    L"確認密碼",
+    L"密碼強度",
+    {
+        L"標準 (64 MB, t=3, p=2)",
+        L"高強度 (256 MB, t=4, p=2)",
+        L"快速 (16 MB, t=2, p=2)",
+    },
+    L"金鑰路徑",
+    L"選擇位置...",
+    L"金鑰目錄",
+    L"金鑰恢復數 Kₖ",
+    L"金鑰分片數 Nₖ",
+    L"同時保留一份完整 .ssskey 備份",
+    L"開始分片打包",
+
+    // Restore files tab
+    L"1. 選擇目錄或分片檔案 (自動搜尋同目錄下的 *.sss 分片)",
+    L"掃描目錄",
+    L"新增分片...",
+    L"驗證本目錄完整性",
+    L"2. 找到的分片組 (依 Archive UUID 自動分組)",
+    L"3. 重建檔案設定",
+    L"解壓密碼",
+    L"金鑰檔案",
+    L"選 .ssskey",
+    L"金鑰分片",
+    L"選 .ssskey.*",
+    L"立即重建檔案",
+    L"尚未掃描到分片檔案。",
+    L"未找到有效的 SSStorage (*.sss) 分片檔案。",
+    L"未選擇分片歸檔。",
+    L"所選路徑不存在。",
+
+    // Key restore tab
+    L"1. 選擇目錄或金鑰分片檔案 (自動搜尋同目錄下的 *.ssskey.* 分片)",
+    L"2. 找到的金鑰分片組 (依 Key Set UUID 自動分組)",
+    L"3. 重建金鑰設定 (.ssskey)",
+    L"獨立重建金鑰 (.ssskey)",
+    L"尚未掃描到金鑰分片 (.ssskey.001 ...)。",
+    L"未找到有效的金鑰分片 (*.ssskey.001 ...)。",
+    L"所選路徑不存在。",
+
+    // Encryption short labels
+    L"不加密 (僅 AONT + 分片)",
+    L"密碼加密 (Argon2id + AES-256-GCM)",
+    L"單一金鑰檔案 (.ssskey)",
+    L"分片金鑰檔案 (.ssskey.001...)",
+
+    // Dialog titles
+    L"選擇要分片打包的檔案",
+    L"選擇要分片打包的資料夾",
+    L"選擇單一金鑰檔案 (.ssskey) 的儲存路徑",
+    L"選擇金鑰分片輸出目錄",
+    L"選擇包含 *.sss 分片的資料夾",
+    L"新增 .sss 分片檔案",
+    L"選擇 .ssskey 金鑰檔案",
+    L"選擇 .ssskey.* 金鑰分片所在目錄",
+    L"選擇重建輸出目錄",
+    L"選擇包含 *.ssskey.* 金鑰分片的目錄",
+    L"選擇一個 .ssskey.* 金鑰分片以自動搜尋同目錄分片",
+    L"儲存重建後的金鑰檔案",
+
+    // File dialog filters
+    L"SSStorage 分片 (*.sss*)",
+    L"SSStorage 金鑰檔案 (*.ssskey)",
+    L"SSStorage 金鑰檔案 (*.ssskey;*.ssskey.*)",
+    L"SSStorage 金鑰分片 (*.ssskey.*)",
+    L"所有檔案 (*.*)",
+
+    // Status & validation messages
+    L"分片數量僅允許輸入數字。",
+    L"密碼僅允許英文字母、數字及常用特殊符號。",
+    L"檔案分片數必須在 2 ~ 255 之間。",
+    L"最小恢復數必須在 2 ~ 255 之間。",
+    L"最小恢復數必須小於等於檔案分片數。",
+    L"金鑰分片數必須在 2 ~ 64 之間。",
+    L"金鑰恢復數必須在 2 ~ 64 之間。",
+    L"金鑰恢復數必須小於等於金鑰分片數。",
+    L"請先新增需要分片打包的檔案或資料夾。",
+    L"請指定輸出目錄。",
+    L"請輸入加密密碼。",
+    L"兩次輸入的密碼不一致。",
+    L"請指定單一金鑰檔案 (.ssskey) 的儲存路徑。",
+    L"請先掃描並選擇一個分片組。",
+    L"目前分片組的有效分片數量不足，無法恢復。",
+    L"請選擇重建後的 .ssskey 檔案，或選擇 .ssskey.* 金鑰分片所在目錄。",
+    L"所選金鑰檔案 (.ssskey) 不存在。",
+    L"所選金鑰分片目錄不存在。",
+    L"未在所選目錄中找到金鑰分片檔案。",
+    L"未在所選路徑中找到有效的金鑰分片檔案。",
+    L"有效金鑰分片數量不足，無法滿足金鑰恢復門檻。",
+    L"所選金鑰分片與目前分片組不相符。",
+    L"請先選擇目錄或分片檔案再驗證。",
+    L"請先選擇目錄或金鑰分片檔案再驗證。",
+    L"請先掃描並選擇一組金鑰分片。",
+    L"請指定重建後的 .ssskey 儲存路徑。",
+    L"輸出路徑不能是已存在的目錄，請指定 .ssskey 檔案路徑。",
+    L"選擇的輸出目錄不存在。",
+    L"所選路徑不存在。",
+    L"未在所選目錄中找到分片檔案。",
+    L"未在所選路徑中找到有效的分片檔案。",
+    L"未在所選檔案中找到有效的分片檔案。",
+    L"未變更右鍵選單（可能已取消系統管理員權限確認）。",
+    L"操作失敗，請檢查檔案與設定。",
+    L"輸入參數無效，請檢查填寫內容。",
+    L"找不到所需檔案或目錄。",
+    L"檔案讀寫失敗，請檢查路徑權限或磁碟空間。",
+    L"有效分片數量不足，無法完成重建。",
+    L"偵測到分片檔案損壞或檢查碼不符。",
+    L"所選分片不屬於同一歸檔或金鑰組。",
+    L"密碼或金鑰無效，或與目前分片組不相符。",
+    L"密碼或金鑰錯誤，或分片資料已損壞，解密驗證失敗。",
+    L"歸檔資料解壓失敗，資料可能已損壞。",
+    L"AONT 完整性驗證失敗，分片可能混入了不一致的資料。",
+    L"Reed-Solomon 糾錯重建失敗，請檢查分片完整性與一致性。",
+    L"操作已取消。",
+    L"偵測到不安全的歸檔路徑，已阻止操作。",
+    L"加解密運算失敗，請檢查輸入參數。",
+    L"檔案格式無效或已損壞，無法解析。",
+    L"目標檔案已存在。",
+    L"內部處理錯誤，請重試。",
+
+    // Progress & completion messages
+    L"正在處理，請稍候...",
+    L"單片超過 4 GB，等待使用者確認...",
+    L"分片打包完成！已產生 ",
+    L" 個分片檔案 (每片約 ",
+    L")。",
+    L" 金鑰檔案：",
+    L" 已產生 ",
+    L" 個金鑰分片。",
+    L"重建成功！已恢復「",
+    L"」至 ",
+    L" (使用 ",
+    L" 片)。",
+    L"金鑰獨立重建成功 (",
+    L"-of-",
+    L")！已儲存至：",
+    L"已自動重建金鑰檔案至：",
+    L"右鍵快速分片模式（預設 3/5 不加密），準備開始分片打包...",
+    L"已成功為所有使用者註冊 Windows 右鍵選單 (HKLM)。",
+    L"已成功解除安裝全域 Windows 右鍵選單。",
+
+    // Verification messages
+    L"驗證完成：歸檔「",
+    L"」共 ",
+    L" 片 SHA-256 驗證通過",
+    L"，無損壞分片。",
+    L"，偵測到 ",
+    L" 片損壞！",
+    L"未在所選路徑中找到可驗證的分片檔案。",
+
+    L"驗證完成：目錄中共發現 ",
+    L" 個金鑰分片，SHA-256 驗證通過 ",
+    L" 個",
+    L"，無損壞分片。",
+    L"，偵測到 ",
+    L" 個損壞分片！",
+    L"未在所選路徑中找到可驗證的金鑰分片檔案。",
+
+    // Scan results
+    L"掃描完成：共找到 ",
+    L" 組歸檔分片。",
+    L"掃描完成：共找到 ",
+    L" 組金鑰分片。",
+    L"已從右鍵選單加入 ",
+    L" 個檔案/資料夾至待分片清單。",
+
+    // Group listbox formatting fragments
+    L"有效 ",
+    L"/",
+    L" [可恢復]",
+    L" [分片不足]",
+    L"Key Set ID: ",
+    L"   門檻: ",
+    L"   有效分片: ",
+    L"   → 可獨立重建金鑰",
+    L"   → 金鑰分片不足",
+    L"歸檔 ID: ",
+    L"   壓縮: ",
+    L"   單片大小: ",
+    L"有效分片: ",
+    L"   缺失: ",
+    L" 片",
+    L"   [損壞已跳過: ",
+    L"   → 符合恢復條件",
+    L"   → 有效分片不足，無法恢復",
+    L"archive",
+};
+
 constexpr LangStrings kEnStrings = {
-    ActiveLang::En,
+    ActiveLang::EnUS,
 
     // Header
     L"About",
     L"Language",
     L"Follow System",
-    L"中文",
-    L"English",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuRuRU,
 
     // About dialog
     L"About SSStorage",
@@ -378,6 +648,13 @@ constexpr LangStrings kEnStrings = {
     L"Select a .ssskey.* Key Shard to Auto-Discover Folder",
     L"Save Reconstructed Key File",
 
+    // File dialog filters
+    L"SSStorage Shards (*.sss*)",
+    L"SSStorage Key File (*.ssskey)",
+    L"SSStorage Key Files (*.ssskey;*.ssskey.*)",
+    L"SSStorage Key Shards (*.ssskey.*)",
+    L"All Files (*.*)",
+
     // Status & validation messages
     L"Shard counts allow digits (0-9) only.",
     L"Password allows ASCII letters, digits, and common symbols only.",
@@ -440,11 +717,11 @@ constexpr LangStrings kEnStrings = {
     L" Key file: ",
     L" Generated ",
     L" key shards.",
-    L"Restore complete! Restored \"",
+    L"Restore succeeded! Restored \"",
     L"\" to ",
-    L" (used ",
+    L" (using ",
     L" shards).",
-    L"Key restored (",
+    L"Standalone key restore succeeded (",
     L"-of-",
     L")! Saved to: ",
     L"Auto-restored key saved to: ",
@@ -499,6 +776,260 @@ constexpr LangStrings kEnStrings = {
     L"archive",
 };
 
+constexpr LangStrings kRuStrings = {
+    ActiveLang::RuRU,
+
+    // Header
+    L"О программе",
+    L"Язык",
+    L"Как в системе",
+    kLangMenuZhCN,
+    kLangMenuZhTW,
+    kLangMenuEnUS,
+    kLangMenuRuRU,
+
+    // About dialog
+    L"О программе SSStorage",
+    L"Версия: ",
+    L"Архитектура: ",
+    L"Автор: @bg2foa",
+    L"OK",
+
+    // Tabs
+    L"Разделение",
+    L"Восст. файлы",
+    L"Восст. ключ",
+
+    // Common
+    L"Папка вывода",
+    L"Обзор...",
+    L"Очистить",
+    L"Готово. Перетащите файлы или папки в окно либо нажмите кнопку добавления.",
+
+    // Split tab
+    L"1. Файлы и папки для разделения (поддержка перетаскивания)",
+    L"Добавить...",
+    L"Папка...",
+    L"Удалить",
+    L"2. Разделение и сжатие (2 – 255 частей)",
+    L"Пресет",
+    {
+        L"3 / 5 (Рекомендуется · потеря до 2 частей)",
+        L"2 / 3 (Двойная копия · потеря до 1 части)",
+        L"4 / 7 (Сбалансированная отказоустойчивость)",
+        L"5 / 9 (Высокая отказоустойчивость)",
+        L"10 / 16 (Рекомендуется для больших файлов)",
+        L"20 / 64 (Распределённое холодное хранение)",
+        L"Свой вариант",
+    },
+    L"Мин. (K)",
+    L"Всего (N)",
+    L"Сжатие",
+    {
+        L"Стандартное (MSZIP / DEFLATE)",
+        L"Быстрое (XPRESS-Huffman)",
+        L"Максимальное (LZMS)",
+        L"Без сжатия (только TAR)",
+    },
+    L"3. Шифрование и режим ключа (необязательно)",
+    L"Шифрование",
+    {
+        L"Без шифрования (только AONT + Reed-Solomon)",
+        L"Пароль (Argon2id + AES-256-GCM)",
+        L"Единый файл ключа (*.ssskey)",
+        L"Осколки ключа (*.ssskey.001 ... 2–64 части)",
+    },
+    L"Пароль",
+    L"Повтор",
+    L"Профиль KDF",
+    {
+        L"Стандартный (64 МБ, t=3, p=2)",
+        L"Высокий (256 МБ, t=4, p=2)",
+        L"Быстрый (16 МБ, t=2, p=2)",
+    },
+    L"Файл ключа",
+    L"Выбрать...",
+    L"Папка ключей",
+    L"Ключ Kₖ",
+    L"Ключ Nₖ",
+    L"Также сохранить отдельную копию .ssskey",
+    L"Начать разделение",
+
+    // Restore files tab
+    L"1. Выберите папку или осколок (автопоиск *.sss)",
+    L"Сканировать",
+    L"Добавить...",
+    L"Проверить",
+    L"2. Найденные группы осколков (по Archive UUID)",
+    L"3. Параметры восстановления",
+    L"Пароль",
+    L"Файл ключа",
+    L"Выбрать .ssskey",
+    L"Осколки ключа",
+    L"Выбрать .ssskey.*",
+    L"Восстановить файлы",
+    L"Осколки ещё не отсканированы.",
+    L"Действительные осколки SSStorage (*.sss) не найдены.",
+    L"Группа осколков не выбрана.",
+    L"Указанный путь не существует.",
+
+    // Key restore tab
+    L"1. Выберите папку или осколок ключа (автопоиск *.ssskey.*)",
+    L"2. Найденные группы осколков ключа (по Key Set UUID)",
+    L"3. Параметры восстановления ключа (.ssskey)",
+    L"Восстановить ключ (.ssskey)",
+    L"Осколки ключа ещё не отсканированы (.ssskey.001 ...).",
+    L"Действительные осколки ключа (*.ssskey.001 ...) не найдены.",
+    L"Указанный путь не существует.",
+
+    // Encryption short labels
+    L"Без шифрования (AONT + осколки)",
+    L"Пароль (Argon2id + AES-256-GCM)",
+    L"Единый ключ (.ssskey)",
+    L"Осколки ключа (.ssskey.001...)",
+
+    // Dialog titles
+    L"Выберите файлы для разделения",
+    L"Выберите папку для разделения",
+    L"Выберите путь сохранения файла ключа (.ssskey)",
+    L"Выберите папку вывода осколков ключа",
+    L"Выберите папку с осколками *.sss",
+    L"Выберите файлы осколков .sss",
+    L"Выберите файл ключа .ssskey",
+    L"Выберите папку с осколками ключа .ssskey.*",
+    L"Выберите папку для восстановления",
+    L"Выберите папку с осколками ключа *.ssskey.*",
+    L"Выберите осколок .ssskey.* для автопоиска папки",
+    L"Сохранить восстановленный файл ключа",
+
+    // File dialog filters
+    L"Осколки SSStorage (*.sss*)",
+    L"Файл ключа SSStorage (*.ssskey)",
+    L"Файлы ключа SSStorage (*.ssskey;*.ssskey.*)",
+    L"Осколки ключа SSStorage (*.ssskey.*)",
+    L"Все файлы (*.*)",
+
+    // Status & validation messages
+    L"Количество частей может содержать только цифры (0-9).",
+    L"Пароль может содержать только латинские буквы, цифры и распространённые символы.",
+    L"Общее число частей (N) должно быть от 2 до 255.",
+    L"Минимум частей (K) должен быть от 2 до 255.",
+    L"Минимум частей (K) не может превышать общее число (N).",
+    L"Число осколков ключа (Nₖ) должно быть от 2 до 64.",
+    L"Порог ключа (Kₖ) должен быть от 2 до 64.",
+    L"Порог ключа (Kₖ) не может превышать число осколков ключа (Nₖ).",
+    L"Сначала добавьте хотя бы один файл или папку для разделения.",
+    L"Укажите папку вывода.",
+    L"Введите пароль шифрования.",
+    L"Введённые пароли не совпадают.",
+    L"Укажите путь сохранения файла ключа (.ssskey).",
+    L"Сначала выполните сканирование и выберите группу осколков.",
+    L"Недостаточно действительных осколков в выбранной группе.",
+    L"Выберите файл .ssskey или папку с осколками ключа .ssskey.*.",
+    L"Выбранный файл ключа (.ssskey) не существует.",
+    L"Выбранная папка осколков ключа не существует.",
+    L"В выбранной папке не найдено осколков ключа.",
+    L"По указанному пути не найдено действительных осколков ключа.",
+    L"Недостаточно действительных осколков ключа для заданного порога.",
+    L"Выбранные осколки ключа не соответствуют этой группе.",
+    L"Сначала выберите папку или файл осколка для проверки.",
+    L"Сначала выберите папку или файл осколка ключа для проверки.",
+    L"Сначала выполните сканирование и выберите группу осколков ключа.",
+    L"Укажите путь сохранения восстановленного файла .ssskey.",
+    L"Путь вывода не может быть существующей папкой; укажите путь к файлу .ssskey.",
+    L"Выбранная папка вывода не существует.",
+    L"Указанный путь не существует.",
+    L"В выбранной папке не найдено осколков.",
+    L"По указанному пути не найдено действительных осколков.",
+    L"В выбранных файлах не найдено действительных осколков.",
+    L"Контекстное меню не изменено (возможно, отменён запрос прав администратора).",
+    L"Операция не выполнена. Проверьте файлы и параметры.",
+    L"Недопустимые входные параметры. Проверьте введённые данные.",
+    L"Требуемый файл или папка не найдены.",
+    L"Ошибка ввода-вывода. Проверьте права доступа и место на диске.",
+    L"Недостаточно действительных осколков для восстановления.",
+    L"Обнаружен повреждённый осколок или несовпадение контрольной суммы SHA-256.",
+    L"Выбранные осколки не принадлежат одному архиву или группе ключей.",
+    L"Неверный пароль или ключ, либо они не соответствуют этой группе осколков.",
+    L"Неверный пароль/ключ либо данные повреждены (ошибка аутентификации).",
+    L"Ошибка распаковки архива; данные могут быть повреждены.",
+    L"Ошибка проверки целостности AONT; осколки несовместимы или повреждены.",
+    L"Ошибка восстановления Reed-Solomon. Проверьте целостность осколков.",
+    L"Операция отменена.",
+    L"Обнаружен небезопасный путь в архиве; распаковка заблокирована.",
+    L"Ошибка криптографической операции. Проверьте параметры.",
+    L"Недопустимый или повреждённый формат файла.",
+    L"Целевой файл уже существует.",
+    L"Внутренняя ошибка. Повторите попытку.",
+
+    // Progress & completion messages
+    L"Обработка, пожалуйста, подождите...",
+    L"Размер одного осколка превышает 4 ГБ, ожидание подтверждения...",
+    L"Разделение завершено! Создано ",
+    L" осколков (каждый ~",
+    L").",
+    L" Файл ключа: ",
+    L" Создано ",
+    L" осколков ключа.",
+    L"Восстановление выполнено! «",
+    L"» восстановлен в ",
+    L" (использовано ",
+    L" осколков).",
+    L"Ключ успешно восстановлен (",
+    L"-из-",
+    L")! Сохранено в: ",
+    L"Автоматически восстановленный ключ сохранён в: ",
+    L"Быстрое разделение из контекстного меню (3/5 без шифрования), запуск...",
+    L"Глобальное контекстное меню Windows успешно зарегистрировано (HKLM).",
+    L"Глобальное контекстное меню Windows удалено.",
+
+    // Verification messages
+    L"Проверка завершена: архив «",
+    L"»: ",
+    L" осколков прошли проверку SHA-256",
+    L", повреждений нет.",
+    L", обнаружено повреждённых: ",
+    L"!",
+    L"По указанному пути не найдено осколков для проверки.",
+
+    L"Проверка завершена: в папке найдено ",
+    L" осколков ключа, прошли проверку SHA-256: ",
+    L"",
+    L", повреждений нет.",
+    L", обнаружено повреждённых: ",
+    L"!",
+    L"По указанному пути не найдено осколков ключа для проверки.",
+
+    // Scan results
+    L"Сканирование завершено: найдено ",
+    L" групп осколков архива.",
+    L"Сканирование завершено: найдено ",
+    L" групп осколков ключа.",
+    L"Из контекстного меню в список добавлено элементов: ",
+    L".",
+
+    // Group listbox formatting fragments
+    L"Годных ",
+    L"/",
+    L" [Восстановимо]",
+    L" [Недостаточно осколков]",
+    L"Key Set ID: ",
+    L"   Порог: ",
+    L"   Годных осколков: ",
+    L"   → Готово к восстановлению ключа",
+    L"   → Недостаточно осколков ключа",
+    L"ID архива: ",
+    L"   Сжатие: ",
+    L"   Размер осколка: ",
+    L"Годных осколков: ",
+    L"   Отсутствует: ",
+    L"",
+    L"   [Повреждено и пропущено: ",
+    L"   → Готово к восстановлению",
+    L"   → Недостаточно годных осколков",
+    L"архив",
+};
+
 constexpr const wchar_t* kRegPrefsKey = L"Software\\SecureShardStorage";
 constexpr const wchar_t* kRegLangVal  = L"Language";
 
@@ -517,8 +1048,14 @@ LangMode load_lang_mode() {
             if (_wcsicmp(buf, L"zh-CN") == 0 || _wcsicmp(buf, L"zh") == 0) {
                 return LangMode::ZhCN;
             }
+            if (_wcsicmp(buf, L"zh-TW") == 0 || _wcsicmp(buf, L"zh-HK") == 0 || _wcsicmp(buf, L"zh-MO") == 0) {
+                return LangMode::ZhTW;
+            }
             if (_wcsicmp(buf, L"en-US") == 0 || _wcsicmp(buf, L"en") == 0) {
                 return LangMode::EnUS;
+            }
+            if (_wcsicmp(buf, L"ru-RU") == 0 || _wcsicmp(buf, L"ru") == 0) {
+                return LangMode::RuRU;
             }
             return LangMode::System;
         }
@@ -535,7 +1072,9 @@ void save_lang_mode(LangMode mode) {
     }
     const wchar_t* val = L"system";
     if (mode == LangMode::ZhCN) val = L"zh-CN";
+    else if (mode == LangMode::ZhTW) val = L"zh-TW";
     else if (mode == LangMode::EnUS) val = L"en-US";
+    else if (mode == LangMode::RuRU) val = L"ru-RU";
     RegSetValueExW(hKey, kRegLangVal, 0, REG_SZ,
                    reinterpret_cast<const BYTE*>(val),
                    static_cast<DWORD>((std::wcslen(val) + 1) * sizeof(wchar_t)));
@@ -543,14 +1082,36 @@ void save_lang_mode(LangMode mode) {
 }
 
 ActiveLang resolve_lang(LangMode mode) {
-    if (mode == LangMode::ZhCN) return ActiveLang::Zh;
-    if (mode == LangMode::EnUS) return ActiveLang::En;
+    if (mode == LangMode::ZhCN) return ActiveLang::ZhCN;
+    if (mode == LangMode::ZhTW) return ActiveLang::ZhTW;
+    if (mode == LangMode::EnUS) return ActiveLang::EnUS;
+    if (mode == LangMode::RuRU) return ActiveLang::RuRU;
+
     LANGID lid = GetUserDefaultUILanguage();
-    return (PRIMARYLANGID(lid) == LANG_CHINESE) ? ActiveLang::Zh : ActiveLang::En;
+    WORD pri = PRIMARYLANGID(lid);
+    if (pri == LANG_CHINESE) {
+        WORD sub = SUBLANGID(lid);
+        if (sub == SUBLANG_CHINESE_TRADITIONAL ||
+            sub == SUBLANG_CHINESE_HONGKONG ||
+            sub == SUBLANG_CHINESE_MACAU) {
+            return ActiveLang::ZhTW;
+        }
+        return ActiveLang::ZhCN;
+    }
+    if (pri == LANG_RUSSIAN) {
+        return ActiveLang::RuRU;
+    }
+    return ActiveLang::EnUS;
 }
 
 const LangStrings& get_strings(ActiveLang lang) {
-    return lang == ActiveLang::En ? kEnStrings : kZhStrings;
+    switch (lang) {
+        case ActiveLang::ZhCN: return kZhStrings;
+        case ActiveLang::ZhTW: return kZhTwStrings;
+        case ActiveLang::EnUS: return kEnStrings;
+        case ActiveLang::RuRU: return kRuStrings;
+    }
+    return kZhStrings;
 }
 
 } // namespace sss::gui

@@ -5,25 +5,31 @@
 namespace sss::gui {
 
 enum class LangMode {
-    System = 0, // 跟随系统 / Follow System
-    ZhCN   = 1, // 中文
-    EnUS   = 2, // English
+    System = 0, // Follow System
+    ZhCN   = 1, // 简体中文
+    ZhTW   = 2, // 繁體中文
+    EnUS   = 3, // English
+    RuRU   = 4, // Русский
 };
 
 enum class ActiveLang {
-    Zh = 0,
-    En = 1,
+    ZhCN = 0,
+    ZhTW = 1,
+    EnUS = 2,
+    RuRU = 3,
 };
 
 struct LangStrings {
-    ActiveLang lang = ActiveLang::Zh;
+    ActiveLang lang = ActiveLang::ZhCN;
 
     // Header
     const wchar_t* btn_about;
     const wchar_t* btn_language;
     const wchar_t* lang_system;
-    const wchar_t* lang_zh;
+    const wchar_t* lang_zh_cn;
+    const wchar_t* lang_zh_tw;
     const wchar_t* lang_en;
+    const wchar_t* lang_ru;
 
     // About dialog
     const wchar_t* about_title;
@@ -116,6 +122,13 @@ struct LangStrings {
     const wchar_t* dlg_pick_key_shards_scan_dir;
     const wchar_t* dlg_pick_one_keyshard;
     const wchar_t* dlg_save_restored_key;
+
+    // File dialog filters
+    const wchar_t* flt_sss_file;
+    const wchar_t* flt_ssskey_file;
+    const wchar_t* flt_ssskey_any;
+    const wchar_t* flt_ssskey_shards;
+    const wchar_t* flt_all_files;
 
     // Status & validation messages
     const wchar_t* err_digits_only;
