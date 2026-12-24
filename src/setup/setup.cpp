@@ -2,6 +2,7 @@
 #include "../core/types.hpp"
 #include "../gui/i18n.hpp"
 #include "../shell/context_menu.hpp"
+#include "setup_i18n.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -401,10 +402,32 @@ void close_running_ssstorage_processes() {
     Sleep(200);
 }
 
+std::wstring build_setup_subtitle(const setup::SetupStrings& s) {
+#ifdef _WIN64
+    return std::wstring(s.subtitle_prefix) + utf8_to_wide(kVersionString) + s.subtitle_arch64_suffix;
+#else
+    return std::wstring(s.subtitle_prefix) + utf8_to_wide(kVersionString) + s.subtitle_arch32_suffix;
+#endif
+}
+
+int measure_text_logical_px(HWND hwnd, UINT dpi, HFONT font, const std::wstring& text) {
+    if (!hwnd || !font || text.empty()) return 0;
+    HDC hdc = GetDC(hwnd);
+    if (!hdc) return 0;
+    HGDIOBJ old = SelectObject(hdc, font);
+    SIZE sz{};
+    GetTextExtentPoint32W(hdc, text.c_str(), static_cast<int>(text.size()), &sz);
+    if (old) SelectObject(hdc, old);
+    ReleaseDC(hwnd, hdc);
+    UINT d = dpi ? dpi : 96;
+    return MulDiv(sz.cx, 96, static_cast<int>(d));
+}
+
 bool perform_install(const std::wstring& install_dir, bool add_context_menu,
                      bool add_start_menu, bool add_desktop, bool launch_after,
+                     const setup::SetupStrings& S10n,
                      const std::function<void(const std::wstring&, int)>& on_status) {
-    if (on_status) on_status(L"正在释放程序文件到 " + install_dir + L" ...", 25);
+    if (on_status) on_status(std::wstring(S10n.status_extracting_prefix) + install_dir + S10n.status_extracting_suffix, 25);
     if (!extract_embedded_package(fs::path(install_dir))) {
         return false;
     }
@@ -412,7 +435,7 @@ bool perform_install(const std::wstring& install_dir, bool add_context_menu,
     std::wstring exe = (fs::path(install_dir) / L"SSStorage.exe").wstring();
     std::wstring uninst = (fs::path(install_dir) / L"Uninstall.exe").wstring();
 
-    if (on_status) on_status(L"正在注册卸载信息与快捷方式...", 55);
+    if (on_status) on_status(S10n.status_registering, 55);
     register_uninstall_entry(install_dir);
 
     if (add_start_menu) {
@@ -420,9 +443,9 @@ bool perform_install(const std::wstring& install_dir, bool add_context_menu,
         if (!prog_menu.empty()) {
             std::wstring sm_dir = prog_menu + L"\\SecureShardStorage";
             create_shortcut(sm_dir + L"\\SSStorage.lnk", exe, L"",
-                            L"SSStorage - 分片压缩与加密存储工具", install_dir, exe);
-            create_shortcut(sm_dir + L"\\卸载 SSStorage.lnk", uninst, L"",
-                            L"卸载 SecureShardStorage", install_dir, exe);
+                            S10n.shortcut_desc_app, install_dir, exe);
+            create_shortcut(sm_dir + L"\\" + S10n.uninstall_lnk_name, uninst, L"",
+                            S10n.shortcut_desc_uninstall, install_dir, exe);
         }
     }
 
@@ -430,12 +453,12 @@ bool perform_install(const std::wstring& install_dir, bool add_context_menu,
         std::wstring pub_desktop = get_known_folder(FOLDERID_PublicDesktop);
         if (!pub_desktop.empty()) {
             create_shortcut(pub_desktop + L"\\SSStorage.lnk", exe, L"",
-                            L"SSStorage - 分片压缩与加密存储工具", install_dir, exe);
+                            S10n.shortcut_desc_app, install_dir, exe);
         }
     }
 
     if (add_context_menu) {
-        if (on_status) on_status(L"正在注册 Windows 右键菜单...", 85);
+        if (on_status) on_status(S10n.status_context_menu, 85);
         SHELLEXECUTEINFOW sei{};
         sei.cbSize = sizeof(sei);
         sei.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
@@ -455,7 +478,7 @@ bool perform_install(const std::wstring& install_dir, bool add_context_menu,
         }
     }
 
-    if (on_status) on_status(L"安装完成！", 100);
+    if (on_status) on_status(S10n.status_done, 100);
 
     if (launch_after) {
         ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, install_dir.c_str(), SW_SHOWNORMAL);
@@ -498,8 +521,8 @@ void draw_flat_btn(const DRAWITEMSTRUCT& dis, bool primary, HFONT font) {
     fill_c(hdc, rc, bg);
     draw_border_rect(hdc, rc, bd);
 
-    wchar_t txt[64]{};
-    GetWindowTextW(dis.hwndItem, txt, 64);
+    wchar_t txt[128]{};
+    GetWindowTextW(dis.hwndItem, txt, 128);
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, fg);
     HGDIOBJ old = SelectObject(hdc, font);
@@ -514,13 +537,16 @@ void draw_flat_btn(const DRAWITEMSTRUCT& dis, bool primary, HFONT font) {
 
 struct PromptDlgState {
     HWND owner = nullptr;
+    gui::ActiveLang lang = gui::ActiveLang::ZhCN;
+    const setup::SetupStrings* L10n = nullptr;
     std::wstring title;
     std::wstring message;
-    std::wstring btn_cancel_text; // empty => single button mode (only "确定")
+    bool two_buttons = false;
     HFONT font_ui = nullptr;
     HBRUSH br_bg = nullptr;
     HICON icon_app = nullptr;
     UINT dpi = 96;
+    int client_w = 400;
     HWND h_btn_left = nullptr;
     HWND h_btn_right = nullptr;
     int result = 0; // 0: exit / cancel / close, 1: confirm ("确定" or "关闭并安装")
@@ -542,9 +568,10 @@ struct PromptDlgState {
             case WM_CREATE: {
                 self->dpi = GetDpiForWindow(hwnd);
                 if (!self->dpi) self->dpi = 96;
+                const wchar_t* face = gui::ui_font_family_for_lang(self->lang);
                 self->font_ui = CreateFontW(-self->S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                             CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                                             CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
                 self->br_bg = CreateSolidBrush(Palette::Bg);
                 self->icon_app = LoadIconW(self->owner ? reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(self->owner, GWLP_HINSTANCE)) : nullptr,
                                             MAKEINTRESOURCEW(101));
@@ -559,11 +586,18 @@ struct PromptDlgState {
                     return b;
                 };
 
-                if (self->btn_cancel_text.empty()) {
-                    self->h_btn_right = mk_btn(L"确定", 300, 98, 80, 30, IDOK);
+                const auto& s10n = *self->L10n;
+                if (!self->two_buttons) {
+                    int ok_w = std::max(80, measure_text_logical_px(hwnd, self->dpi, self->font_ui, s10n.prompt_ok) + 30);
+                    int ok_x = self->client_w - 24 - ok_w;
+                    self->h_btn_right = mk_btn(s10n.prompt_ok, ok_x, 104, ok_w, 30, IDOK);
                 } else {
-                    self->h_btn_left  = mk_btn(self->btn_cancel_text.c_str(), 128, 98, 128, 30, IDCANCEL);
-                    self->h_btn_right = mk_btn(L"关闭并安装", 268, 98, 112, 30, IDOK);
+                    int w_l = std::max(96, measure_text_logical_px(hwnd, self->dpi, self->font_ui, s10n.prompt_exit_setup) + 30);
+                    int w_r = std::max(112, measure_text_logical_px(hwnd, self->dpi, self->font_ui, s10n.prompt_close_and_install) + 30);
+                    int x_r = self->client_w - 24 - w_r;
+                    int x_l = x_r - 12 - w_l;
+                    self->h_btn_left  = mk_btn(s10n.prompt_exit_setup, x_l, 104, w_l, 30, IDCANCEL);
+                    self->h_btn_right = mk_btn(s10n.prompt_close_and_install, x_r, 104, w_r, 30, IDOK);
                 }
                 SetFocus(self->h_btn_right);
                 return 0;
@@ -581,7 +615,7 @@ struct PromptDlgState {
                 SetBkMode(hdc, TRANSPARENT);
                 SetTextColor(hdc, Palette::Text);
                 HGDIOBJ old = SelectObject(hdc, self->font_ui);
-                RECT tr{self->S(24), self->S(22), rc.right - self->S(24), self->S(86)};
+                RECT tr{self->S(24), self->S(20), rc.right - self->S(24), self->S(94)};
                 DrawTextW(hdc, self->message.c_str(), -1, &tr, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
                 if (old) SelectObject(hdc, old);
                 EndPaint(hwnd, &ps);
@@ -657,8 +691,8 @@ struct PromptDlgState {
     }
 };
 
-int show_prompt_dialog(HWND owner, UINT dpi, const std::wstring& title,
-                       const std::wstring& message, const std::wstring& btn_cancel_text) {
+int show_prompt_dialog(HWND owner, UINT dpi, gui::ActiveLang lang, const setup::SetupStrings& L10n,
+                       const std::wstring& title, const std::wstring& message, bool two_buttons) {
     HINSTANCE hinst = owner ? reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(owner, GWLP_HINSTANCE)) : GetModuleHandleW(nullptr);
     static bool registered = false;
     if (!registered) {
@@ -676,12 +710,41 @@ int show_prompt_dialog(HWND owner, UINT dpi, const std::wstring& title,
 
     PromptDlgState st;
     st.owner = owner;
+    st.lang = lang;
+    st.L10n = &L10n;
     st.title = title;
     st.message = message;
-    st.btn_cancel_text = btn_cancel_text;
+    st.two_buttons = two_buttons;
     st.dpi = dpi ? dpi : 96;
 
-    RECT rc{0, 0, st.S(400), st.S(148)};
+    int client_w = 400;
+    if (HDC hdc = GetDC(owner)) {
+        HFONT f = CreateFontW(-st.S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                              CLEARTYPE_QUALITY, DEFAULT_PITCH, gui::ui_font_family_for_lang(lang));
+        if (f) {
+            HGDIOBJ old = SelectObject(hdc, f);
+            if (two_buttons) {
+                SIZE szl{}, szr{};
+                GetTextExtentPoint32W(hdc, L10n.prompt_exit_setup, static_cast<int>(wcslen(L10n.prompt_exit_setup)), &szl);
+                GetTextExtentPoint32W(hdc, L10n.prompt_close_and_install, static_cast<int>(wcslen(L10n.prompt_close_and_install)), &szr);
+                int w_l = std::max(96, MulDiv(szl.cx, 96, static_cast<int>(st.dpi ? st.dpi : 96)) + 30);
+                int w_r = std::max(112, MulDiv(szr.cx, 96, static_cast<int>(st.dpi ? st.dpi : 96)) + 30);
+                client_w = std::max(client_w, 24 + w_l + 12 + w_r + 24);
+            } else {
+                SIZE szr{};
+                GetTextExtentPoint32W(hdc, L10n.prompt_ok, static_cast<int>(wcslen(L10n.prompt_ok)), &szr);
+                int w_r = std::max(80, MulDiv(szr.cx, 96, static_cast<int>(st.dpi ? st.dpi : 96)) + 30);
+                client_w = std::max(client_w, 24 + w_r + 24);
+            }
+            if (old) SelectObject(hdc, old);
+            DeleteObject(f);
+        }
+        if (hdc) ReleaseDC(owner, hdc);
+    }
+    st.client_w = client_w;
+
+    RECT rc{0, 0, st.S(st.client_w), st.S(152)};
     AdjustWindowRectEx(&rc, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_DLGMODALFRAME | WS_EX_TOPMOST);
     int w = rc.right - rc.left;
     int h = rc.bottom - rc.top;
@@ -719,13 +782,16 @@ int show_prompt_dialog(HWND owner, UINT dpi, const std::wstring& title,
 struct SetupUi {
     HINSTANCE hinst = nullptr;
     HWND hwnd = nullptr;
+    gui::ActiveLang lang = gui::ActiveLang::ZhCN;
     HFONT font_ui = nullptr;
+    HFONT font_path = nullptr;
     HFONT font_title = nullptr;
     HBRUSH br_bg = nullptr;
     HICON icon_app = nullptr;
     UINT dpi = 96;
 
     HWND h_path = nullptr;
+    HWND h_btn_browse = nullptr;
     HWND h_chk_shell = nullptr;
     HWND h_chk_start = nullptr;
     HWND h_chk_desk = nullptr;
@@ -737,6 +803,7 @@ struct SetupUi {
     bool done = false;
 
     int S(int px) const { return MulDiv(px, static_cast<int>(dpi), 96); }
+    const setup::SetupStrings& L10n() const { return setup::get_setup_strings(lang); }
 
     static LRESULT CALLBACK Proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         SetupUi* self = nullptr;
@@ -753,12 +820,18 @@ struct SetupUi {
             case WM_CREATE: {
                 self->dpi = GetDpiForWindow(hwnd);
                 if (!self->dpi) self->dpi = 96;
+                const auto& s10n = self->L10n();
+                const wchar_t* face = gui::ui_font_family_for_lang(self->lang);
                 self->font_ui = CreateFontW(-self->S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                              DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                             CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                                             CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
+                // Use Segoe UI for filesystem paths so '\' never renders as '¥'/'₩' in CJK fonts
+                self->font_path = CreateFontW(-self->S(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+                                               DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+                                               CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
                 self->font_title = CreateFontW(-self->S(18), 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                                CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Microsoft YaHei UI");
+                                                CLEARTYPE_QUALITY, DEFAULT_PITCH, face);
                 self->br_bg = CreateSolidBrush(Palette::Bg);
                 self->icon_app = LoadIconW(self->hinst, MAKEINTRESOURCEW(101));
 
@@ -773,31 +846,45 @@ struct SetupUi {
                     return c;
                 };
 
-                mk(0, L"STATIC", L"安装目录", SS_LEFT,
-                   26, 76, 420, 24, -1);
-                self->h_path = mk(WS_EX_CLIENTEDGE, L"EDIT", default_install_dir().c_str(),
-                                  ES_AUTOHSCROLL | WS_TABSTOP, 26, 102, 378, 26, 101);
-                mk(0, L"BUTTON", L"浏览...", BS_OWNERDRAW | WS_TABSTOP, 412, 102, 82, 26, 102);
+                mk(0, L"STATIC", s10n.lbl_install_dir, SS_LEFT,
+                   26, 76, 468, 24, -1);
 
-                mk(0, L"STATIC", L"附加选项", SS_LEFT, 26, 146, 200, 22, -2);
-                self->h_chk_shell  = mk(0, L"BUTTON", L"添加到 Windows 右键菜单 (随界面语言自动同步)",
-                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 172, 460, 24, 103);
-                self->h_chk_start  = mk(0, L"BUTTON", L"创建开始菜单快捷方式",
-                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 200, 460, 24, 104);
-                self->h_chk_desk   = mk(0, L"BUTTON", L"创建桌面快捷方式",
-                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 228, 460, 24, 105);
-                self->h_chk_launch = mk(0, L"BUTTON", L"安装完成后立即启动 SSStorage",
-                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 256, 460, 24, 106);
+                int browse_w = std::max(82, measure_text_logical_px(hwnd, self->dpi, self->font_ui, s10n.btn_browse) + 26);
+                if (browse_w > 150) browse_w = 150;
+                int browse_x = 494 - browse_w;
+                int path_w = (browse_x - 8) - 26;
+
+                self->h_path = mk(WS_EX_CLIENTEDGE, L"EDIT", default_install_dir().c_str(),
+                                  ES_AUTOHSCROLL | WS_TABSTOP, 26, 102, path_w, 26, 101);
+                if (self->h_path && self->font_path) {
+                    SendMessageW(self->h_path, WM_SETFONT, reinterpret_cast<WPARAM>(self->font_path), TRUE);
+                }
+                self->h_btn_browse = mk(0, L"BUTTON", s10n.btn_browse, BS_OWNERDRAW | WS_TABSTOP, browse_x, 102, browse_w, 26, 102);
+
+                mk(0, L"STATIC", s10n.lbl_options, SS_LEFT, 26, 146, 468, 22, -2);
+                self->h_chk_shell  = mk(0, L"BUTTON", s10n.chk_shell,
+                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 172, 468, 24, 103);
+                self->h_chk_start  = mk(0, L"BUTTON", s10n.chk_start_menu,
+                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 200, 468, 24, 104);
+                self->h_chk_desk   = mk(0, L"BUTTON", s10n.chk_desktop,
+                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 228, 468, 24, 105);
+                self->h_chk_launch = mk(0, L"BUTTON", s10n.chk_launch,
+                                        BS_AUTOCHECKBOX | WS_TABSTOP, 26, 256, 468, 24, 106);
 
                 for (HWND chk : {self->h_chk_shell, self->h_chk_start, self->h_chk_desk, self->h_chk_launch}) {
                     SendMessageW(chk, BM_SETCHECK, BST_CHECKED, 0);
                 }
 
-                self->h_status = mk(0, L"STATIC", L"准备就绪。点击「立即安装」开始。", SS_LEFT,
+                self->h_status = mk(0, L"STATIC", s10n.status_ready, SS_LEFT,
                                     26, 294, 468, 24, -3);
 
-                self->h_btn_cancel  = mk(0, L"BUTTON", L"取消", BS_OWNERDRAW | WS_TABSTOP, 314, 332, 78, 34, 108);
-                self->h_btn_install = mk(0, L"BUTTON", L"立即安装", BS_OWNERDRAW | WS_TABSTOP, 402, 332, 92, 34, 107);
+                int install_w = std::max(92, measure_text_logical_px(hwnd, self->dpi, self->font_ui, s10n.btn_install) + 34);
+                int cancel_w  = std::max(78, measure_text_logical_px(hwnd, self->dpi, self->font_ui, s10n.btn_cancel) + 28);
+                int install_x = 494 - install_w;
+                int cancel_x  = install_x - 10 - cancel_w;
+
+                self->h_btn_cancel  = mk(0, L"BUTTON", s10n.btn_cancel, BS_OWNERDRAW | WS_TABSTOP, cancel_x, 332, cancel_w, 34, 108);
+                self->h_btn_install = mk(0, L"BUTTON", s10n.btn_install, BS_OWNERDRAW | WS_TABSTOP, install_x, 332, install_w, 34, 107);
                 return 0;
             }
 
@@ -810,6 +897,7 @@ struct SetupUi {
                 RECT rc{};
                 GetClientRect(hwnd, &rc);
                 fill_c(hdc, rc, Palette::Bg);
+                const auto& s10n = self->L10n();
 
                 // Header bar
                 RECT hdr{0, 0, rc.right, self->S(62)};
@@ -824,17 +912,13 @@ struct SetupUi {
                 SetBkMode(hdc, TRANSPARENT);
                 HGDIOBJ old = SelectObject(hdc, self->font_title);
                 SetTextColor(hdc, Palette::Dark);
-                RECT tr1{self->S(64), self->S(10), self->S(480), self->S(38)};
-                DrawTextW(hdc, L"安装 SSStorage", -1, &tr1, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+                RECT tr1{self->S(64), self->S(10), rc.right - self->S(16), self->S(38)};
+                DrawTextW(hdc, s10n.header_title, -1, &tr1, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
                 SelectObject(hdc, self->font_ui);
                 SetTextColor(hdc, Palette::Muted);
-#ifdef _WIN64
-                std::wstring sub = L"SecureShardStorage " + utf8_to_wide(kVersionString) + L" · 64-bit 安装包";
-#else
-                std::wstring sub = L"SecureShardStorage " + utf8_to_wide(kVersionString) + L" · 32-bit 安装包";
-#endif
-                RECT tr2{self->S(64), self->S(36), self->S(480), self->S(56)};
+                std::wstring sub = build_setup_subtitle(s10n);
+                RECT tr2{self->S(64), self->S(36), rc.right - self->S(16), self->S(56)};
                 DrawTextW(hdc, sub.c_str(), -1, &tr2, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
                 // Progress bar
@@ -887,6 +971,7 @@ struct SetupUi {
 
             case WM_COMMAND: {
                 int id = LOWORD(wp);
+                const auto& s10n = self->L10n();
                 if (id == 102) {
                     IFileDialog* dlg = nullptr;
                     if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
@@ -894,7 +979,7 @@ struct SetupUi {
                         DWORD opts = 0;
                         dlg->GetOptions(&opts);
                         dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
-                        dlg->SetTitle(L"选择 SSStorage 自定义安装目录");
+                        dlg->SetTitle(s10n.dlg_browse_title);
                         if (SUCCEEDED(dlg->Show(hwnd))) {
                             IShellItem* item = nullptr;
                             if (SUCCEEDED(dlg->GetResult(&item)) && item) {
@@ -928,7 +1013,8 @@ struct SetupUi {
                     std::wstring dir(static_cast<size_t>(len), L'\0');
                     GetWindowTextW(self->h_path, dir.data(), len + 1);
                     if (dir.empty()) {
-                        show_prompt_dialog(hwnd, self->dpi, L"提示", L"请指定有效的安装目录。", L"");
+                        show_prompt_dialog(hwnd, self->dpi, self->lang, s10n,
+                                           s10n.prompt_title, s10n.err_empty_dir, false);
                         return 0;
                     }
 
@@ -938,14 +1024,14 @@ struct SetupUi {
                     if (inst_ver.valid()) {
                         const int cmp = compare_semver(cur_ver, inst_ver);
                         if (cmp == 0) {
-                            show_prompt_dialog(hwnd, self->dpi, L"提示",
-                                               L"已安装此版本，即将退出安装程序。", L"");
+                            show_prompt_dialog(hwnd, self->dpi, self->lang, s10n,
+                                               s10n.prompt_title, s10n.msg_same_version, false);
                             PostMessageW(hwnd, WM_CLOSE, 0, 0);
                             return 0;
                         }
                         if (cmp < 0) {
-                            show_prompt_dialog(hwnd, self->dpi, L"提示",
-                                               L"已安装更高版本，即将退出安装程序。", L"");
+                            show_prompt_dialog(hwnd, self->dpi, self->lang, s10n,
+                                               s10n.prompt_title, s10n.msg_newer_version, false);
                             PostMessageW(hwnd, WM_CLOSE, 0, 0);
                             return 0;
                         }
@@ -954,9 +1040,8 @@ struct SetupUi {
                     // 2. Check whether SSStorage.exe is currently running
                     if (!find_running_ssstorage_pids().empty()) {
                         int choice = show_prompt_dialog(
-                            hwnd, self->dpi, L"提示",
-                            L"SecureShardStorage正在运行，是否关闭并安装？",
-                            L"退出安装程序");
+                            hwnd, self->dpi, self->lang, s10n,
+                            s10n.prompt_title, s10n.msg_running_confirm, true);
                         if (choice == 0) {
                             PostMessageW(hwnd, WM_CLOSE, 0, 0);
                             return 0;
@@ -965,7 +1050,7 @@ struct SetupUi {
                     }
 
                     EnableWindow(self->h_path, FALSE);
-                    EnableWindow(GetDlgItem(hwnd, 102), FALSE);
+                    EnableWindow(self->h_btn_browse, FALSE);
                     for (HWND chk : {self->h_chk_shell, self->h_chk_start, self->h_chk_desk, self->h_chk_launch}) {
                         EnableWindow(chk, FALSE);
                     }
@@ -976,7 +1061,7 @@ struct SetupUi {
                     bool dk = SendMessageW(self->h_chk_desk, BM_GETCHECK, 0, 0) == BST_CHECKED;
                     bool ln = SendMessageW(self->h_chk_launch, BM_GETCHECK, 0, 0) == BST_CHECKED;
 
-                    bool ok = perform_install(dir, sh, sm, dk, ln, [&](const std::wstring& msg, int pct) {
+                    bool ok = perform_install(dir, sh, sm, dk, ln, s10n, [&](const std::wstring& msg, int pct) {
                         SetWindowTextW(self->h_status, msg.c_str());
                         self->progress = pct;
                         InvalidateRect(hwnd, nullptr, FALSE);
@@ -985,17 +1070,17 @@ struct SetupUi {
 
                     if (ok) {
                         self->done = true;
-                        SetWindowTextW(self->h_status, L"安装完成！");
+                        SetWindowTextW(self->h_status, s10n.status_done);
                         self->progress = 100;
                         InvalidateRect(hwnd, nullptr, FALSE);
                         UpdateWindow(hwnd);
                         PostMessageW(hwnd, WM_CLOSE, 0, 0);
                     } else {
-                        SetWindowTextW(self->h_status, L"安装失败，请检查目录权限。");
-                        MessageBoxW(hwnd, L"安装失败，请确保您具有管理员权限且目录可写。",
-                                    L"安装失败", MB_OK | MB_ICONERROR);
+                        SetWindowTextW(self->h_status, s10n.status_failed);
+                        MessageBoxW(hwnd, s10n.err_install_body,
+                                    s10n.err_install_title, MB_OK | MB_ICONERROR);
                         EnableWindow(self->h_path, TRUE);
-                        EnableWindow(GetDlgItem(hwnd, 102), TRUE);
+                        EnableWindow(self->h_btn_browse, TRUE);
                         for (HWND chk : {self->h_chk_shell, self->h_chk_start, self->h_chk_desk, self->h_chk_launch}) {
                             EnableWindow(chk, TRUE);
                         }
@@ -1013,6 +1098,7 @@ struct SetupUi {
 
             case WM_DESTROY:
                 if (self->font_ui) DeleteObject(self->font_ui);
+                if (self->font_path) DeleteObject(self->font_path);
                 if (self->font_title) DeleteObject(self->font_title);
                 if (self->br_bg) DeleteObject(self->br_bg);
                 PostQuitMessage(0);
@@ -1056,6 +1142,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
         LocalFree(argv);
     }
 
+    const gui::ActiveLang sys_lang = gui::resolve_lang(gui::LangMode::System);
+    const auto& s10n = setup::get_setup_strings(sys_lang);
+
     if (silent) {
         const SemVer cur_ver = parse_semver(utf8_to_wide(kVersionString));
         const SemVer inst_ver = get_installed_semver();
@@ -1066,7 +1155,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
             close_running_ssstorage_processes();
         }
         std::wstring dir = custom_dir.empty() ? default_install_dir() : custom_dir;
-        return perform_install(dir, true, true, true, false, nullptr) ? 0 : 1;
+        return perform_install(dir, true, true, true, false, s10n, nullptr) ? 0 : 1;
     }
 
     WNDCLASSEXW wc{};
@@ -1075,11 +1164,13 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     wc.hInstance = hInstance;
     wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(101));
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = nullptr;
     wc.lpszClassName = L"SSStorageSetupWindow";
     RegisterClassExW(&wc);
 
     SetupUi ui;
     ui.hinst = hInstance;
+    ui.lang = sys_lang;
     UINT dpi = 96;
     if (HDC hdc = GetDC(nullptr)) {
         dpi = static_cast<UINT>(GetDeviceCaps(hdc, LOGPIXELSX));
@@ -1096,7 +1187,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int) {
     int x = wa.left + ((wa.right - wa.left) - w) / 2;
     int y = wa.top + ((wa.bottom - wa.top) - h) / 2;
 
-    CreateWindowExW(0, wc.lpszClassName, L"SSStorage 安装程序",
+    CreateWindowExW(0, wc.lpszClassName, s10n.window_title,
                     win_style,
                     x, y, w, h, nullptr, nullptr, hInstance, &ui);
     ShowWindow(ui.hwnd, SW_SHOWNORMAL);

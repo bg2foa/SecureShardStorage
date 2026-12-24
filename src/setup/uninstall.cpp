@@ -1,3 +1,6 @@
+#include "../gui/i18n.hpp"
+#include "setup_i18n.hpp"
+
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -32,6 +35,19 @@ std::wstring get_known_folder(REFKNOWNFOLDERID id) {
 
 void remove_shortcut(const std::wstring& lnk_path) {
     DeleteFileW(lnk_path.c_str());
+}
+
+void remove_all_shortcuts_in_dir(const std::wstring& dir) {
+    if (dir.empty()) return;
+    std::error_code ec;
+    if (!fs::exists(dir, ec) || !fs::is_directory(dir, ec)) return;
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        if (!entry.is_regular_file(ec)) continue;
+        std::wstring ext = entry.path().extension().wstring();
+        if (_wcsicmp(ext.c_str(), L".lnk") == 0) {
+            DeleteFileW(entry.path().c_str());
+        }
+    }
 }
 
 void remove_dir_if_empty(const std::wstring& dir) {
@@ -140,12 +156,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         LocalFree(argv);
     }
 
+    const sss::gui::ActiveLang sys_lang = sss::gui::resolve_lang(sss::gui::LangMode::System);
+    const auto& s10n = sss::setup::get_setup_strings(sys_lang);
+
     if (!silent) {
         int rc = MessageBoxW(
             nullptr,
-            L"确定要从计算机上卸载 SecureShardStorage (SSStorage) 吗？\n\n"
-            L"卸载将移除安装目录中的程序文件、全局右键菜单以及快捷方式（不会删除您已有的 .sss / .ssskey 数据文件）。",
-            L"卸载 SSStorage",
+            s10n.uninstall_confirm_body,
+            s10n.uninstall_title,
             MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
         if (rc != IDYES) return 0;
     }
@@ -163,6 +181,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         std::wstring sm_dir = prog_menu + L"\\SecureShardStorage";
         remove_shortcut(sm_dir + L"\\SSStorage.lnk");
         remove_shortcut(sm_dir + L"\\卸载 SSStorage.lnk");
+        remove_all_shortcuts_in_dir(sm_dir);
         remove_dir_if_empty(sm_dir);
     }
     std::wstring pub_desktop = get_known_folder(FOLDERID_PublicDesktop);
@@ -178,8 +197,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     spawn_delayed_self_delete(install_dir);
 
     if (!silent) {
-        MessageBoxW(nullptr, L"SecureShardStorage (SSStorage) 已成功卸载。",
-                    L"卸载完成", MB_OK | MB_ICONINFORMATION);
+        MessageBoxW(nullptr, s10n.uninstall_done_body,
+                    s10n.uninstall_done_title, MB_OK | MB_ICONINFORMATION);
     }
     return 0;
 }

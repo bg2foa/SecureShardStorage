@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.5.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - 同一フォルダー内の `*.sss` シャードを 128-bit Archive UUID で自動グループ化し、複数グループの共存・フォルダー横断選択・破損シャードの自動スキップ・SHA-256 整合性検証に対応
   - TAR 展開時の Zip-Slip パストラバーサル防止と、認証付き内部 SHA-256 検証を標準搭載
 - **2 つの配布形態（ネイティブ静的ビルド x64 / x86）**：
-  - **インストーラー版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：既定で `C:\Program Files\bg2foa-tools\SecureShardStorage`（32 ビット版は `Program Files (x86)\bg2foa-tools\SecureShardStorage`。参照ボタンでフォルダーを選択した場合は自動的に `\bg2foa-tools\SecureShardStorage` を付加し、入力欄へ直接入力した場合はそのパスのまま変更なしでインストール）にインストールし、完了後に自動終了。Windows 階層型右クリックメニュー **`SecureShardStorage`** を登録（ファイル・フォルダー・フォルダー背景のサブメニューに「シャードを作成」「ファイルの復元を開始」「鍵の復元を開始」を備え、選択したパスをステップ 1 に取り込んで同フォルダーを自動検索します。`.sss` / `.ssskey` / `.ssskey.*` はダブルクリックおよび検証・復元操作にも対応）し、**インストール版の表示言語切替時に `HKCU\Software\Classes\...` 経由で UAC 昇格なしに右クリックメニュー 10 言語を自動同期してエクスプローラーを即時更新**します。標準アンインストーラーは HKLM と HKCU の両方をクリーンアップします
+  - **インストーラー版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：既定で `C:\Program Files\bg2foa-tools\SecureShardStorage`（32 ビット版は `Program Files (x86)\bg2foa-tools\SecureShardStorage`。参照ボタンでフォルダーを選択した場合は自動的に `\bg2foa-tools\SecureShardStorage` を付加し、入力欄へ直接入力した場合はそのパスのまま変更なしでインストール）にインストールし、インストーラーとアンインストーラーは 10 言語に対応し既定で Windows システム表示言語に自動追従（手動の言語切替ボタンなし）。完了後に自動終了し、Windows 階層型右クリックメニュー **`SecureShardStorage`** を登録（ファイル・フォルダー・フォルダー背景のサブメニューに「シャードを作成」「ファイルの復元を開始」「鍵の復元を開始」を備え、選択したパスをステップ 1 に取り込んで同フォルダーを自動検索します。`.sss` / `.ssskey` / `.ssskey.*` はダブルクリックおよび検証・復元操作にも対応）し、**インストール版の表示言語切替時に `HKCU\Software\Classes\...` 経由で UAC 昇格なしに右クリックメニュー 10 言語を自動同期してエクスプローラーを即時更新**します。標準アンインストーラーの確認・完了表示もシステム言語にローカライズされ、HKLM・HKCU のレジストリとショートカットを同時にクリーンアップします
   - **ポータブル版（`SSStorage-x64.exe` / `SSStorage-x86.exe`）**：アーキテクチャ名付きの単一ファイル版（右クリックメニュー登録なし）
 - **ミニマルフラット GUI・10 言語・完全な CLI**：白黒基調に少量の青/赤を添えた 2:3 縦長 Win32 画面（ドラッグ＆ドロップ対応、システム設定および 10 言語の即時切替）に加え、`split` / `restore` / `verify` / `keygen` / `key-restore` サブコマンドを内蔵
 
@@ -106,7 +106,7 @@ SecureShardStorage/
 │   ├── gui/                  # フラット Win32 UI（app / dialogs / i18n / theme）
 │   ├── cli/                  # CLI サブコマンド（split / restore / verify / keygen / key-restore）
 │   ├── shell/                # HKLM/HKCU 右クリックメニュー登録と 10 言語自動同期（インストーラー版のみ）
-│   ├── setup/                # 自己解凍インストーラー & アンインストーラー（setup / uninstall）
+│   ├── setup/                # 自己解凍インストーラー・アンインストーラー・10 言語リソース（setup / setup_i18n / uninstall）
 │   ├── tools/                # インストーラーパッケージ圧縮ツール（pack_payload）
 │   └── res/                  # アイコン・マニフェスト・バージョンリソース（.rc）
 ├── tests/
@@ -139,7 +139,7 @@ PowerShell で実行します：
 ```
 
 生成物は `build/x64/` と `build/x86/` に出力されます：
-- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`：自己解凍インストーラー（既定で `C:\Program Files\bg2foa-tools\SecureShardStorage` へインストール、`/S` サイレントおよび `/D=<パス>` に対応）
+- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`：自己解凍インストーラー（既定で `C:\Program Files\bg2foa-tools\SecureShardStorage` へインストール、インストーラーとアンインストーラーは 10 言語対応で Windows システム言語に自動追従、`/S` サイレントおよび `/D=<パス>` に対応）
 - `SSStorage-x64.exe` / `SSStorage-x86.exe`：右クリックメニュー登録なしのポータブル版
 
 ---
@@ -188,7 +188,7 @@ SSStorage.exe shell uninstall --user
   - データと鍵の物理分離：分散鍵ファイル（例：データ `4 / 7` + 鍵 `2 / 3`）を使い、別々の場所に保管してください。
   - 4 GB 級の大容量ファイル：`10 / 16` や `20 / 64` など大きめの $K$ を選び、FAT32 の 4 GiB 上限超過と復元時メモリー増加を防ぐことを推奨します。
 - **復元の前提条件**：出力先フォルダーは事前に存在している必要があります（自動作成は行いません）。破損シャードは有効シャードが $K$ 枚以上ある限り自動スキップされます。
-- **バージョン互換性**：`0.5.0` はバイナリ形式 `kFormatVersion = 1` を維持しており、`v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` / `0.3.2` / `0.4.0` / `0.4.1` で作成された `.sss` および `.ssskey` と完全互換です。
+- **バージョン互換性**：`0.5.1` はバイナリ形式 `kFormatVersion = 1` を維持しており、`v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` / `0.3.2` / `0.4.0` / `0.4.1` / `0.5.0` で作成された `.sss` および `.ssskey` と完全互換です。
 
 ---
 

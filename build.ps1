@@ -102,9 +102,9 @@ function Build-Arch {
     & $Windres -I src\res -DSSS_SETUP_MANIFEST_ONLY src\res\ssstorage.rc -O coff -o "$OutDir\uninstall_res.o"
     if ($LASTEXITCODE -ne 0) { throw "$Arch uninstall resource failed." }
 
-    & $Cxx @CommonFlags @CommonDefs -Isrc src\setup\uninstall.cpp "$OutDir\uninstall_res.o" `
+    & $Cxx @CommonFlags @CommonDefs -Isrc src\setup\uninstall.cpp src\gui\i18n.cpp "$OutDir\uninstall_res.o" `
         -o "$OutDir\Uninstall.exe" -municode -mwindows -static -s "-Wl,--gc-sections" `
-        -lshell32 -lole32 -luuid
+        -lshell32 -lole32 -luuid -lgdi32 -ladvapi32
     if ($LASTEXITCODE -ne 0) { throw "$Arch Uninstall.exe build failed." }
 
     # Compress installed SSStorage_inst.exe + Uninstall.exe into single LZMS package resource

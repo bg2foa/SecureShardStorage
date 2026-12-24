@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.5.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - 右鍵任意 `*.sss` 分片或掃描目錄時，依檔案標頭內 128 位元 Archive UUID 自動分組，支援多組共存、跨目錄彙整、自動跳過損壞分片與完整性驗證
   - 嚴格攔截 Zip-Slip 路徑穿越與 TAR 酬載 SHA-256 檢查碼驗證
 - **雙發行形態（x64 / x86 原生靜態編譯）**：
-  - **安裝版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：預設安裝至 `C:\Program Files\bg2foa-tools\SecureShardStorage`（32 位元為 `Program Files (x86)\bg2foa-tools\SecureShardStorage`；透過瀏覽資料夾選擇自訂目錄時自動定位至 `自訂目錄\bg2foa-tools\SecureShardStorage`，手動於輸入框修改路徑時依輸入路徑原樣安裝），安裝完成後自動結束，內建 Windows 階層右鍵選單「SecureShardStorage」（任意檔案、資料夾及資料夾空白背景的子選單均提供「建立分片」「開始重建檔案」「開始重建金鑰」三個快捷入口，點選重建入口可直接開啟對應頁籤、匯入所選路徑並自動搜尋同目錄分片；`.sss` / `.ssskey` / `.ssskey.*` 另支援按兩下開啟與對應驗證/重建項目），並支援於介面切換語言時透過目前使用者登錄檔（`HKCU\Software\Classes\...`）**無 UAC 提權靜默同步**右鍵選單 10 國語言文案並即時重新整理檔案總管，以及標準系統解除安裝程式（解除安裝時同步清除 HKLM 與 HKCU 登錄項目）
+  - **安裝版（`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`）**：預設安裝至 `C:\Program Files\bg2foa-tools\SecureShardStorage`（32 位元為 `Program Files (x86)\bg2foa-tools\SecureShardStorage`；透過瀏覽資料夾選擇自訂目錄時自動定位至 `自訂目錄\bg2foa-tools\SecureShardStorage`，手動於輸入框修改路徑時依輸入路徑原樣安裝），安裝程式與解除安裝程式內建 10 國語言在地化並預設跟隨 Windows 系統介面語言自動顯示（無手動切換語言按鈕），安裝完成後自動結束，內建 Windows 階層右鍵選單「SecureShardStorage」（任意檔案、資料夾及資料夾空白背景的子選單均提供「建立分片」「開始重建檔案」「開始重建金鑰」三個快捷入口，點選重建入口可直接開啟對應頁籤、匯入所選路徑並自動搜尋同目錄分片；`.sss` / `.ssskey` / `.ssskey.*` 另支援按兩下開啟與對應驗證/重建項目），並支援於介面切換語言時透過目前使用者登錄檔（`HKCU\Software\Classes\...`）**無 UAC 提權靜默同步**右鍵選單 10 國語言文案並即時重新整理檔案總管，以及標準系統解除安裝程式（解除安裝提示同步跟隨系統語言在地化，並同步清除 HKLM 與 HKCU 登錄項目及捷徑）
   - **免安裝獨立版（`SSStorage-x64.exe` / `SSStorage-x86.exe`）**：單檔案可攜執行，不含右鍵選單註冊邏輯
 - **極簡扁平化多語系 GUI 與完整 CLI**：黑白為主、少量藍/紅點綴的扁平化介面（寬 2: 長 3 直式比例，支援直接拖曳檔案/資料夾至視窗，支援跟隨系統與简体中文、繁體中文、English、Français、Deutsch、日本語、한국어、Português、Русский、Español 共 10 種語言即時切換），並內建 `split` / `restore` / `verify` / `keygen` / `key-restore` 命令列介面
 
@@ -110,7 +110,7 @@ SecureShardStorage/
 │   ├── gui/                  # 極簡扁平化 Win32 介面（app / dialogs / i18n / theme）
 │   ├── cli/                  # 命令列模組（split / restore / verify / keygen / key-restore）
 │   ├── shell/                # HKLM/HKCU 右鍵選單註冊與 10 語言靜默同步（僅安裝版編譯）
-│   ├── setup/                # 自解壓安裝程式與解除安裝程式（setup / uninstall）
+│   ├── setup/                # 自解壓安裝程式、解除安裝程式與 10 國語言詞條（setup / setup_i18n / uninstall）
 │   ├── tools/                # 安裝套件酬載壓縮工具（pack_payload）
 │   └── res/                  # 圖示、資訊清單（Manifest）與版本資源（.rc）
 ├── tests/
@@ -143,7 +143,7 @@ SecureShardStorage/
 ```
 
 編譯完成後於 `build/x64/` 與 `build/x86/` 下產生：
-- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`：自解壓安裝程式（預設安裝至 `C:\Program Files\bg2foa-tools\SecureShardStorage`，支援靜默參數 `/S` 及自訂目錄 `/D=<路徑>`）
+- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`：自解壓安裝程式（預設安裝至 `C:\Program Files\bg2foa-tools\SecureShardStorage`，安裝與解除安裝程式支援 10 國語言並預設跟隨 Windows 系統介面語言自動顯示，支援靜默參數 `/S` 及自訂目錄 `/D=<路徑>`）
 - `SSStorage-x64.exe` / `SSStorage-x86.exe`：免安裝可攜版（檔名含架構標識，不含右鍵選單註冊能力）
 
 ---
@@ -194,7 +194,7 @@ SSStorage.exe shell uninstall --user
   - 金鑰與資料實體分離：推薦啟用「分片金鑰檔案」（如資料 `4 / 7` + 金鑰 `2 / 3`），將資料分片與金鑰分片分散存放於不同地點。
   - 超大檔案分片（接近或超過 4 GB）：優先選擇 `10 / 16` 或 `20 / 64` 等高 $K$ 方案以縮小單片體積，避免單分片超過 FAT32 檔案系統的 4 GiB 單檔上限並降低重建記憶體峰值。
 - **復原前提**：重建檔案與重建金鑰時，所選輸出目錄必須已存在（程式不會自動建立不存在的輸出目錄），重建過程會自動跳過損壞分片並驗證內層資料完整性。
-- **版本相容**：`0.5.0` 沿用 `kFormatVersion = 1` 分片檔案格式，與 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` / `0.3.2` / `0.4.0` / `0.4.1` 產生的 `.sss` / `.ssskey` 檔案完全相容。
+- **版本相容**：`0.5.1` 沿用 `kFormatVersion = 1` 分片檔案格式，與 `v0.1.0` / `v0.2.0` / `v0.2.1` / `v0.2.2` / `0.3.0` / `0.3.1` / `0.3.2` / `0.4.0` / `0.4.1` / `0.5.0` 產生的 `.sss` / `.ssskey` 檔案完全相容。
 
 ---
 

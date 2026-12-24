@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [Français](README.fr.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [Español](README.es.md)
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
+[![Version](https://img.shields.io/badge/version-0.5.1-blue.svg)](https://github.com/bg2foa/SecureShardStorage/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%2F%20x86-lightgrey.svg)](#)
 [![Language](https://img.shields.io/badge/language-C%2B%2B17-00599C.svg)](#)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
@@ -25,7 +25,7 @@
   - Automatically groups sibling `*.sss` shards by their 128-bit Archive UUID, supports multiple coexisting archive sets and cross-folder selection, skips corrupted shards, and verifies SHA-256 integrity
   - Strict Zip-Slip path-traversal protection during TAR extraction plus authenticated inner TAR SHA-256 verification
 - **Dual Distribution (Native x64 & x86 Static Builds)**:
-  - **Installer (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: Installs by default to `C:\Program Files\bg2foa-tools\SecureShardStorage` (32-bit: `Program Files (x86)\bg2foa-tools\SecureShardStorage`; browsing for a custom folder automatically appends `\bg2foa-tools\SecureShardStorage` whereas typing directly into the path box installs to the exact path entered), exits automatically when installation completes, registers the Windows cascading right-click menu **`SecureShardStorage`** (files, folders & folder backgrounds provide **Create Shards**, **Start Restoring Files**, and **Start Restoring Key** shortcuts that open the corresponding tab, import the selected path into Step 1, and auto-scan the folder; `.sss`, `.ssskey`, and `.ssskey.*` additionally support double-click open and verify/restore actions), **silently syncs all 10 right-click menu languages via `HKCU\Software\Classes\...` without UAC prompts** when switching UI language in the installed app (and refreshes Explorer automatically), and includes a standard Windows uninstaller that cleans both HKLM and HKCU registry entries
+  - **Installer (`SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`)**: Installs by default to `C:\Program Files\bg2foa-tools\SecureShardStorage` (32-bit: `Program Files (x86)\bg2foa-tools\SecureShardStorage`; browsing for a custom folder automatically appends `\bg2foa-tools\SecureShardStorage` whereas typing directly into the path box installs to the exact path entered), features a 10-language localized installer and uninstaller that automatically follow the Windows system UI language with no manual language-switch button, exits automatically when installation completes, registers the Windows cascading right-click menu **`SecureShardStorage`** (files, folders & folder backgrounds provide **Create Shards**, **Start Restoring Files**, and **Start Restoring Key** shortcuts that open the corresponding tab, import the selected path into Step 1, and auto-scan the folder; `.sss`, `.ssskey`, and `.ssskey.*` additionally support double-click open and verify/restore actions), **silently syncs all 10 right-click menu languages via `HKCU\Software\Classes\...` without UAC prompts** when switching UI language in the installed app (and refreshes Explorer automatically), and includes a standard Windows uninstaller with localized prompts that cleans HKLM/HKCU registry entries and shortcuts
   - **Portable (`SSStorage-x64.exe` / `SSStorage-x86.exe`)**: Single-file standalone binaries with architecture-tagged filenames and context-menu registration disabled
 - **Minimalist Flat GUI, 10 Languages & Full CLI**: Clean monochrome Win32 interface (2:3 portrait layout, drag-and-drop support, live switching across 10 languages: Follow System, Simplified Chinese, Traditional Chinese, English, French, German, Japanese, Korean, Portuguese, Russian, and Spanish) alongside `split`, `restore`, `verify`, `keygen`, and `key-restore` CLI subcommands
 
@@ -104,7 +104,7 @@ SecureShardStorage/
 │   ├── gui/                  # Flat monochrome Win32 UI (app, dialogs, i18n, theme)
 │   ├── cli/                  # CLI subcommands (split, restore, verify, keygen, key-restore)
 │   ├── shell/                # HKLM/HKCU context menu registration & 10-language sync (installer edition only)
-│   ├── setup/                # Self-extracting installer & uninstaller (setup, uninstall)
+│   ├── setup/                # Self-extracting installer, uninstaller & 10-language strings (setup, setup_i18n, uninstall)
 │   ├── tools/                # LZMS package builder helper (pack_payload)
 │   └── res/                  # Icon, manifests, and Windows resource scripts
 ├── tests/
@@ -137,7 +137,7 @@ Run in PowerShell:
 ```
 
 Outputs are placed in `build/x64/` and `build/x86/`:
-- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`: Self-extracting installers (install to `C:\Program Files\bg2foa-tools\SecureShardStorage` by default; supports `/S` silent mode and `/D=<path>` custom directory)
+- `SSStorage-Setup-x64.exe` / `SSStorage-Setup-x86.exe`: Self-extracting installers (install to `C:\Program Files\bg2foa-tools\SecureShardStorage` by default; installer and uninstaller are localized in 10 languages and automatically follow the Windows system UI language; supports `/S` silent mode and `/D=<path>` custom directory)
 - `SSStorage-x64.exe` / `SSStorage-x86.exe`: Portable standalone executables with architecture-tagged filenames (no context-menu registration)
 
 ---
@@ -186,7 +186,7 @@ SSStorage.exe shell uninstall --user
   - Physical separation of data and keys: Use Sharded Key Files (e.g., `4 / 7` data shards + `2 / 3` key shards) stored across separate locations.
   - Very large files (> 4 GB): Prefer higher-$K$ presets such as `10 / 16` or `20 / 64` to keep each individual shard under FAT32's 4 GiB single-file limit and reduce peak restore RAM.
 - **Restore Prerequisite**: The selected output folder must already exist before restoring files or keys (SSStorage will not auto-create missing output directories). Corrupted shards are skipped automatically as long as at least $K$ intact shards remain.
-- **Backward Compatibility**: `0.5.0` keeps binary format version `kFormatVersion = 1` and is fully compatible with `*.sss` and `*.ssskey` files created in `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1`, `0.3.2`, `0.4.0`, and `0.4.1`.
+- **Backward Compatibility**: `0.5.1` keeps binary format version `kFormatVersion = 1` and is fully compatible with `*.sss` and `*.ssskey` files created in `v0.1.0`, `v0.2.0`, `v0.2.1`, `v0.2.2`, `0.3.0`, `0.3.1`, `0.3.2`, `0.4.0`, `0.4.1`, and `0.5.0`.
 
 ---
 
